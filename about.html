@@ -166,15 +166,17 @@
     <ul>
       <li><strong>Telescopes.</strong> Each type has a builder in <code>js/</code>
         (<code>lst.js</code>, <code>mst.js</code>, <code>sst.js</code>, plus <code>magic.js</code>). It assembles the
-        dish, the facets, the camera support and the mount from primitives: paraboloids, hexagonal facets, tubes,
-        boxes. The LST has 198 facets, the MST a Davies-Cotton dish, the SST dual-mirror optics.</li>
+        dish, the facets, the camera support and the mount strut by strut, from a small kit of parts
+        (<code>js/parts.js</code>). The LST has 198 facets on a space frame of about 2500 struts, the MST a
+        Davies-Cotton dish, the SST dual-mirror optics.</li>
       <li><strong>Cameras.</strong> The LST and MST cameras have 1855 pixels. Their positions come from the prod6
         camera description (<code>js/lstcam.js</code>). The SST camera has 2048 SiPM pixels.</li>
       <li><strong>Arrays.</strong> <code>js/array.js</code> places the telescopes at their prod6 positions (CTAO-North)
         or from the prod5 and prod6 layouts (CTAO-South), points them all at the same direction, and adds the
         terrain, the night sky and the landmarks.</li>
       <li><strong>Accuracy.</strong> Dimensions and positions come from published values where they exist.
-        Details such as the tower, the drives or the counterweights are estimated from photos. The terrain, roads
+        The telescopes are drawn brighter than they would be on a
+        dark night, so that you can see them. Details such as the towers, the drives or the counterweights are shaped after photos, with estimated sizes. The terrain, roads
         and vegetation are illustrative. Each telescope has a summary file in the repository that tags every value
         as sourced or estimated.</li>
     </ul>

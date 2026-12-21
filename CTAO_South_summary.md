@@ -44,7 +44,7 @@ Coordinates are Easting and Northing in metres relative to the array reference. 
 
 ## Heights and terrain
 
-As for La Palma, I treat each z as the telescope's elevation-axis height above 2147 m. The ground is z minus the axis height of the 3D model (LST 14.5 m, MST 10.4 m, SST 3.6 m). The terrain is interpolated through the ground heights at all 152 distinct prod5 positions, which cover the whole site. SSTs sit on that interpolated terrain, because their prod6 z values aren't available.
+As for La Palma, I treat each z as the telescope's elevation-axis height above 2147 m. The ground is z minus the axis height of the 3D model (LST 16.5 m, MST 10.4 m, SST 3.6 m). The terrain is interpolated through the ground heights at all 152 distinct prod5 positions, which cover the whole site. SSTs sit on that interpolated terrain, because their prod6 z values aren't available.
 
 ## Landmarks (illustrative)
 

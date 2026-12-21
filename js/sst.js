@@ -4,15 +4,15 @@
 // reproduce the published spacings; the real surfaces are aspheric polynomials.
 
 const SST_INFO = {
-  mirrors: ['Primary mirror M1 (18 panels)', '4.3 m primary made of 18 hexagonal panels in three concentric rings, each ring with its own aspheric profile. The centre is left open for the camera tube.'],
-  m2: ['Secondary mirror M2', 'A monolithic 1.8 m glass shell, 19 mm thick, bent to shape. It sits 3 m above M1 and reflects the light back down onto the camera 0.52 m below it.'],
-  dish: ['Primary dish', 'The M1 support: large and flat, built in two halves, about 4.7 t, with a grated walkway round the edge.'],
-  mast: ['Mast', 'A slim quadrupod fixed to the dish that carries the M2 housing.'],
-  tube: ['Central tube', 'Carries the camera on the optical axis, between M1 and M2.'],
-  camera: ['SST camera (SST-CAM)', '2048 silicon photomultiplier pixels in 32 modules of 8 × 8, each pixel 6 × 6 mm (about 0.19°). The modules follow the curved focal surface (radius 1060 mm). Waveforms sampled at 1 GSa/s.'],
-  counter: ['Counterweights', 'Ballast on two long arms that balance the mast, M2 and camera around the elevation axis.'],
-  fork: ['Fork', 'Turns on the azimuth bearing and carries the elevation bearings and drives. Elevation range −1° to +90°.'],
-  tower: ['Tower', 'Conical steel column holding the azimuth bearing and drive. Azimuth range ±270°. The whole structure weighs about 16 t (ASTRI-Horn).'],
+  mirrors: ['Primary mirror M1 (18 panels)', '4.3 m primary made of 18 hexagonal panels, 85 cm across, with three different aspheric profiles. The centre is left open for the camera tube.'],
+  m2: ['Secondary mirror M2', 'A monolithic 1.8 m glass shell, bent to shape. It sits 3 m above M1 and reflects the light back down onto the camera. The red perforated cover protects its back and lets the wind through.'],
+  dish: ['Primary dish', 'The M1 support: a large, flat hexagonal steel deck with deep edge beams. It sits above the elevation axis.'],
+  mast: ['M2 support', 'A tripod of black tubes, fixed to three corners of the dish and braced to the central tube, carries the secondary mirror.'],
+  tube: ['Central tube', 'Stands on the dish and holds the camera on the optical axis, between M1 and M2.'],
+  camera: ['SST camera (SST-CAM)', '2048 silicon photomultiplier pixels in 32 modules of 8 × 8, each pixel 6 × 6 mm (about 0.16°). The modules follow the curved focal surface (radius about 1 m). Waveforms are sampled a billion times per second. Two light-tight doors protect it by day.'],
+  counter: ['Counterweights', 'Two stacks of steel plates, each hung from the dish by three tubes. They balance the mirrors and the camera, which sit above the elevation axis.'],
+  fork: ['Azimuth fork', 'Turns on the slewing ring and carries the elevation bearings, the ball-screw jack that tilts the dish, and two electrical cabinets at the back.'],
+  tower: ['Base', 'Conical steel base bolted to the foundation, with an access door. The slewing ring at the top lets the telescope turn by ±270°.'],
 };
 
 // Sphere-approximated optics (local el frame, metres)
@@ -44,137 +44,133 @@ const sstCameraLayout = (() => {
 
 function buildSST(M) {
   const { DISH_Z, R1, M2_Z, R2, CAM_Z } = SST_OPTICS;
-  const PIVOT_H = 3.6, BEAR_X = 2.55;
+  const PIVOT_H = 3.6, BEAR_X = 1.15;
   const C1 = v(0, 0, DISH_Z - R1);                       // M1 centre of curvature
   const m1Z = (x, y) => C1.z + Math.sqrt(R1 * R1 - x * x - y * y);
   const C2 = v(0, 0, M2_Z + R2);                         // M2 centre of curvature (towards M1)
-  const black = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x24272b).convertSRGBToLinear(), metalness: 0.1, roughness: 0.7 });
-  const red = M.sstRed || (M.sstRed = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6e0c12).convertSRGBToLinear(), metalness: 0.3, roughness: 0.55 }));
+  const red = M.sstRed, black = M.black;
 
   const root = new THREE.Group(), az = new THREE.Group(), el = new THREE.Group();
   el.position.y = PIVOT_H;
   az.add(el); root.add(az);
 
   // ---- M1: 18 hexagonal panels (ring of 6 + ring of 12), centre open ----
-  const PANEL = 0.85;
-  const panelPts = hexGrid(PANEL, 18, true);
+  const PANEL = 0.85, panelPts = hexGrid(PANEL, 18, true);
   const mirrors = tagged(new THREE.Group(), 'mirrors');
-  {
-    const r = PANEL / Math.sqrt(3) * 0.97;
-    const geo = new THREE.CylinderGeometry(r, r, 0.04, 6);
-    geo.rotateX(Math.PI / 2);
-    const facets = new THREE.InstancedMesh(geo, [M.mirrorBack, M.mirrorBack, M.mirror], panelPts.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    panelPts.forEach(([x, y], i) => {
-      const p = v(x, y, m1Z(x, y));
-      q.setFromUnitVectors(v(0, 0, -1), C1.clone().sub(p).normalize());
-      facets.setMatrixAt(i, m.compose(p, q, v(1, 1, 1)));
-    });
-    facets.castShadow = facets.receiveShadow = true;
-    mirrors.add(facets);
-  }
+  mirrors.add(facetMesh(M, panelPts, (x, y) => { const p = v(x, y, m1Z(x, y)); return { p, n: C1.clone().sub(p).normalize() }; }, PANEL - 0.009, 0.035, R1));
   el.add(mirrors);
 
-  // ---- Primary dish: flat hexagonal frame with a grated rim walkway ----
+  // ---- Dish: flat hexagonal deck with deep edge beams, corners at -90°, -30°, 30°, ... ----
   const dish = tagged(new THREE.Group(), 'dish');
-  const RIM = 2.5, DZ0 = DISH_Z + 0.12, DZ1 = DISH_Z + 0.55;
-  const hexPt = (r, k, z) => { const a = (k / 6) * Math.PI * 2 + Math.PI / 6; return v(r * Math.cos(a), r * Math.sin(a), z); };
+  const RIM = 2.62, D0 = DISH_Z + 0.2, D1 = DISH_Z + 0.62, DM = (D0 + D1) / 2;
+  const corner = (r, k, z) => { const a = -Math.PI / 2 + k * Math.PI / 3; return v(r * Math.cos(a), r * Math.sin(a), z); };
   {
-    const g = [];
+    const edge = [], radial = [], inner = [];
     for (let k = 0; k < 6; k++) {
-      for (const z of [DZ0, DZ1]) g.push([hexPt(RIM, k, z), hexPt(RIM, k + 1, z)], [hexPt(1.25, k, z), hexPt(1.25, k + 1, z)], [hexPt(0.45, k, z), hexPt(RIM, k, z)]);
-      g.push([hexPt(RIM, k, DZ0), hexPt(RIM, k, DZ1)], [hexPt(RIM, k, DZ0), hexPt(RIM, k + 1, DZ1)], [hexPt(1.25, k, DZ1), hexPt(RIM, k + 1, DZ0)]);
+      edge.push([corner(RIM - 0.1, k, DM), corner(RIM - 0.1, k + 1, DM)]);
+      radial.push([corner(0.35, k, DM), corner(RIM, k, DM)]);
+      inner.push([corner(1.35, k, DM), corner(1.35, k + 1, DM)]);
     }
-    dish.add(tubes(g, 0.07, red, true));
-    // rim walkway: thin hexagonal ring plate
-    const shape = new THREE.Shape(), hole = new THREE.Path();
-    for (let k = 0; k <= 6; k++) {
-      const a = (k / 6) * Math.PI * 2 + Math.PI / 6;
-      (k ? shape.lineTo.bind(shape) : shape.moveTo.bind(shape))(2.75 * Math.cos(a), 2.75 * Math.sin(a));
-      (k ? hole.lineTo.bind(hole) : hole.moveTo.bind(hole))(2.38 * Math.cos(a), 2.38 * Math.sin(a));
+    dish.add(girders(edge, 0.09, D1 - D0, red), girders(radial, 0.14, D1 - D0 - 0.04, red), girders(inner, 0.08, 0.34, red));
+    const deck = new THREE.CylinderGeometry(RIM - 0.06, RIM - 0.06, 0.03, 6); // vertices on ±z before the turn
+    deck.rotateX(Math.PI / 2);
+    dish.add(solid(deck, red, 0, 0, D0));
+    for (const k of [0, 2, 4]) { // brackets for the M2 support legs
+      const b = roundBox(M, 0.34, 0.34, 0.6, red, 0, 0, 0, 0.03), p = corner(RIM + 0.04, k, DM - 0.04);
+      b.position.copy(p); b.rotation.z = -Math.PI / 2 + k * Math.PI / 3; dish.add(b);
     }
-    shape.holes.push(hole);
-    const walk = new THREE.Mesh(new THREE.ShapeGeometry(shape), new THREE.MeshStandardMaterial({ color: new THREE.Color(0x6e0c12).convertSRGBToLinear(), metalness: 0.3, roughness: 0.6, side: THREE.DoubleSide }));
-    walk.position.z = DZ0 - 0.02;
-    walk.castShadow = true;
-    dish.add(walk);
-    // rim railing posts
-    const rail = [];
-    for (let k = 0; k < 6; k++) for (let s = 0; s < 4; s++) {
-      const p = hexPt(2.72, k, DZ0).lerp(hexPt(2.72, k + 1, DZ0), s / 4);
-      rail.push(p, p.clone().setZ(DZ0 - 0.25));
-      rail.push(p.clone().setZ(DZ0 - 0.25), hexPt(2.72, k, DZ0).lerp(hexPt(2.72, k + 1, DZ0), (s + 1) / 4).setZ(DZ0 - 0.25));
+    // panel supports: three short legs under each segment
+    const legs = [];
+    for (const [x, y] of panelPts) for (let k = 0; k < 3; k++) {
+      const a = Math.PI / 2 + k * Math.PI * 2 / 3, px = x + 0.24 * Math.cos(a), py = y + 0.24 * Math.sin(a);
+      legs.push([v(px, py, m1Z(px, py) + 0.03), v(px * 0.985, py * 0.985, D0)]);
     }
-    dish.add(lines(rail, M.rail));
-    // dish to elevation bearings
-    const b = [];
-    for (const s of [-1, 1]) {
-      const B = v(s * BEAR_X, 0, 0);
-      b.push([B, hexPt(RIM, s > 0 ? 0 : 3, DZ1)], [B, hexPt(RIM, s > 0 ? 5 : 2, DZ1)], [B, hexPt(1.25, s > 0 ? 0 : 3, DZ1)]);
+    dish.add(pipes(M, legs, 0.02, M.steelDark));
+    if (M.hi) { // perforated guard along the upper edges
+      for (const k of [2, 3]) {
+        const a = corner(RIM - 0.02, k, 0), b = corner(RIM - 0.02, k + 1, 0), len = a.distanceTo(b), g = new THREE.PlaneGeometry(len, 0.42), uv = g.attributes.uv;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * len * 8, uv.getY(i) * 3.4);
+        g.rotateX(Math.PI / 2);
+        const m = solid(g, M.perfRed, (a.x + b.x) / 2, (a.y + b.y) / 2, D0 - 0.22);
+        m.rotation.z = Math.atan2(b.y - a.y, b.x - a.x);
+        dish.add(m);
+      }
     }
-    dish.add(tubes(b, 0.11, red, true));
+    // hinge blocks on the elevation axis
+    for (const s of [-1, 1]) dish.add(girders([[v(s * 0.82, 0.5, D1), v(s * 0.82, 0, 0.05)], [v(s * 0.82, -0.5, D1), v(s * 0.82, 0, 0.05)]], 0.14, 0.3, red, UP), cylX(0.2, 0.2, red, s * 0.82, 0, 0));
   }
-  el.add(dish);
+  dish.add(box(0.05, 0.22, 0.2, red, -0.09, 1.25, D0 + 0.1), box(0.05, 0.22, 0.2, red, 0.09, 1.25, D0 + 0.1), cylX(0.03, 0.24, M.steelDark, 0, 1.25, D0 + 0.12, 14)); // jack bracket
+  el.add(bake(dish));
 
-  // ---- M2: concave monolithic shell inside a faceted housing ----
+  // ---- M2: concave shell, black skirt, red perforated cover ----
   const m2 = tagged(new THREE.Group(), 'm2');
   {
     const theta = Math.asin(SST_OPTICS.M2_R / R2);
-    const geo = new THREE.SphereGeometry(R2, 48, 8, 0, Math.PI * 2, 0, theta);
-    geo.rotateX(-Math.PI / 2);                       // cap now points to -Z from its centre
-    const shell = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.12, side: THREE.DoubleSide }));
-    shell.position.copy(C2);
-    const housingGeo = new THREE.CylinderGeometry(0.5, 1.08, 0.75, 8, 1, true);
-    housingGeo.rotateX(-Math.PI / 2);               // narrow end towards the sky (-Z)
-    const housing = new THREE.Mesh(housingGeo, new THREE.MeshStandardMaterial({ color: new THREE.Color(0x24272b).convertSRGBToLinear(), metalness: 0.1, roughness: 0.7, side: THREE.DoubleSide }));
-    housing.position.z = M2_Z - 0.3;
-    const capGeo = new THREE.CircleGeometry(0.5, 8);
-    const cap = new THREE.Mesh(capGeo, black);
-    cap.position.z = M2_Z - 0.675; cap.rotation.y = Math.PI;
-    housing.castShadow = cap.castShadow = true;
-    m2.add(shell, housing, cap);
-    const ring = [];
-    for (let k = 0; k < 8; k++) {
-      const a0 = k / 8 * Math.PI * 2 + Math.PI / 8, a1 = (k + 1) / 8 * Math.PI * 2 + Math.PI / 8;
-      ring.push([v(1.08 * Math.cos(a0), 1.08 * Math.sin(a0), M2_Z + 0.075), v(1.08 * Math.cos(a1), 1.08 * Math.sin(a1), M2_Z + 0.075)]);
+    const geo = new THREE.SphereGeometry(R2, M.hi ? 64 : 32, M.hi ? 16 : 6, 0, Math.PI * 2, 0, theta);
+    geo.rotateX(-Math.PI / 2);                       // the cap now points to -Z from its centre
+    const shell = solid(geo, new THREE.MeshStandardMaterial({ color: srgb(0xe9eef4), metalness: 1, roughness: 0.05, side: THREE.BackSide }));
+    shell.position.copy(C2); shell.castShadow = false;
+    m2.add(shell);
+    const zr = M2_Z + 0.2;                          // rim plane of the mirror
+    const skirt = new THREE.CylinderGeometry(1.0, 0.98, 0.26, 48, 1, true); skirt.rotateX(-Math.PI / 2);
+    m2.add(solid(skirt, new THREE.MeshStandardMaterial({ color: srgb(0x1d1f22), roughness: 0.75, side: THREE.DoubleSide }), 0, 0, zr - 0.05));
+    for (const [r, t, z, mat] of [[1.0, 0.055, zr + 0.08, black], [1.05, 0.045, zr - 0.16, red]]) m2.add(solid(new THREE.TorusGeometry(r, t, 10, 60), mat, 0, 0, z));
+    // six-sided pyramid of perforated sheet with red ribs
+    const zb = zr - 0.18, zt = M2_Z - 0.78, rb = 1.05, rt = 0.42, ribs = [], P = (r, k, z) => { const a = k * Math.PI / 3 + Math.PI / 6; return v(r * Math.cos(a), r * Math.sin(a), z); };
+    const pos = [], uv = [];
+    for (let k = 0; k < 6; k++) {
+      const a = P(rb, k, zb), b = P(rb, k + 1, zb), c = P(rt, k + 1, zt), d = P(rt, k, zt);
+      pos.push(...a.toArray(), ...b.toArray(), ...c.toArray(), ...a.toArray(), ...c.toArray(), ...d.toArray());
+      uv.push(0, 0, 8, 0, 5.6, 8, 0, 0, 5.6, 8, 2.4, 8);
+      ribs.push([a, d], [d, c], [a, b]);
     }
-    m2.add(tubes(ring, 0.05, black));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
+    m2.add(solid(g, M.hi ? M.perfRed : new THREE.MeshStandardMaterial({ color: srgb(0x9c211b), roughness: 0.6, side: THREE.DoubleSide })));
+    m2.add(pipes(M, ribs, 0.03, red));
+    const cap = new THREE.CylinderGeometry(rt, rt, 0.05, 6); cap.rotateX(Math.PI / 2); cap.rotateZ(Math.PI / 6);
+    m2.add(solid(cap, red, 0, 0, zt), cylZ(0.1, 0.22, M.steelDark, 0.12, 0.1, zt - 0.1, 16));
+    if (M.hi) { // lightning rods
+      const rods = []; for (let k = 0; k < 6; k++) { const p = P(rt, k, zt); rods.push([p, p.clone().multiplyScalar(1).add(v(p.x * 0.7, p.y * 0.7, -0.35))]); }
+      m2.add(memberMesh(unitCyl, rods, 0.007, M.galv));
+    }
   }
-  el.add(m2);
+  el.add(bake(m2));
 
-  // ---- Mast: quadrupod from the dish corners to the M2 housing ----
+  // ---- M2 support: tripod with braces to the central tube ----
   const mast = tagged(new THREE.Group(), 'mast');
   {
-    const top = [45, 135, 225, 315].map(d => v(1.05 * Math.cos(d * Math.PI / 180), 1.05 * Math.sin(d * Math.PI / 180), M2_Z + 0.08));
-    const feet = [0, 1, 3, 4].map(k => hexPt(RIM - 0.05, k, DZ0 - 0.05)); // eccentric: corners on either side
-    const legs = feet.map((f, i) => [f, top[i]]);
-    const braces = [];
-    for (let i = 0; i < 4; i++) {
-      const a = feet[i].clone().lerp(top[i], 0.55), b = feet[(i + 1) % 4].clone().lerp(top[(i + 1) % 4], 0.55);
-      braces.push([a, b], [a, v(0, 0, CAM_Z + 0.6)]);
+    const legs = [], braces = [], rods = [], zc = CAM_Z + 0.95;
+    for (const k of [0, 2, 4]) {
+      const f = corner(RIM - 0.02, k, D0 - 0.05), t = corner(1.0, k, M2_Z + 0.26), a = f.clone().lerp(t, 0.27), b = f.clone().lerp(t, 0.93), hub = corner(0.24, k, zc);
+      legs.push([f, t]); braces.push([a, hub], [b, hub]);
+      if (M.hi) for (const q of [0.3, 0.5, 0.7]) { const p = f.clone().lerp(t, q); rods.push([p, p.clone().add(corner(0.22, k, -0.1))]); }
     }
-    mast.add(tubes(legs, 0.07, black), tubes(braces, 0.025, black));
+    mast.add(pipes(M, legs, 0.065, black), pipes(M, braces, 0.04, black), cylZ(0.27, 0.12, black, 0, 0, zc));
+    if (rods.length) mast.add(memberMesh(unitCyl, rods, 0.006, M.galv));
   }
-  el.add(mast);
+  el.add(bake(mast));
 
   // ---- Central tube and camera (faces M2, i.e. towards -Z) ----
   const tube = tagged(new THREE.Group(), 'tube');
   {
-    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, (DISH_Z + 0.3) - (CAM_Z + 0.45), 24), black);
-    t.rotation.x = Math.PI / 2;
-    t.position.z = ((DISH_Z + 0.3) + (CAM_Z + 0.45)) / 2;
-    t.castShadow = true;
-    tube.add(t);
+    const z0 = CAM_Z + 0.5, z1 = D0;
+    tube.add(cylZ(0.2, z1 - z0, black, 0, 0, (z0 + z1) / 2), cylZ(0.3, 0.05, black, 0, 0, z1 - 0.03), cylZ(0.27, 0.05, black, 0, 0, z0 + 0.03));
   }
-  el.add(tube);
+  el.add(bake(tube));
   const camera = tagged(new THREE.Group(), 'camera');
-  camera.add(box(0.56, 0.56, 0.42, M.grey, 0, 0, CAM_Z + 0.24));
-  camera.add(box(0.44, 0.44, 0.03, M.dark, 0, 0, CAM_Z + 0.045)); // behind the curved module surface
+  const oct = (r, h, mat, z) => { const g = new THREE.CylinderGeometry(r, r, h, 8); g.rotateY(Math.PI / 8); g.rotateX(Math.PI / 2); return solid(g, mat, 0, 0, z); };
+  camera.add(roundBox(M, 0.55, 0.55, 0.36, M.galv, 0, 0, CAM_Z + 0.28, 0.02), oct(0.285, 0.08, M.camera, CAM_Z + 0.075), oct(0.245, 0.02, M.dark, CAM_Z + 0.035));
+  if (M.hi) for (const s of [-1, 1]) { // open doors and their motors
+    const d = roundBox(M, 0.46, 0.3, 0.012, M.alu, 0, s * 0.42, CAM_Z + 0.13, 0.004); d.rotation.x = s * 0.55;
+    camera.add(d, cylX(0.035, 0.36, M.steelDark, 0, s * 0.29, CAM_Z + 0.06, 16));
+    for (let k = 0; k < 5; k++) camera.add(box(0.02, 0.4, 0.26, M.steelDark, s * 0.28, -0.2 + 0.1 * k - 0, CAM_Z + 0.28).translateY(0).translateX(0));
+  }
   const pixels = new THREE.InstancedMesh(unitBox, new THREE.MeshBasicMaterial(), sstCameraLayout.pts.length);
   {
     // modules tile the curved focal surface (radius 1.06 m, centre on the M1 side)
     const RF = 1.06, CF = v(0, 0, CAM_Z + RF);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3();
+    const m = new THREE.Matrix4(), p = new THREE.Vector3();
     const qMod = sstCameraLayout.mods.map(([x, y]) => {
       const c = v(x, y, CF.z - Math.sqrt(RF * RF - x * x - y * y));
       return { c, q: new THREE.Quaternion().setFromUnitVectors(v(0, 0, -1), c.clone().sub(CF).normalize()) };
@@ -187,64 +183,81 @@ function buildSST(M) {
     });
   }
   camera.add(pixels);
-  el.add(camera);
+  el.add(bake(camera));
 
-  // ---- Counterweights on two long arms behind the dish ----
+  // ---- Counterweights: plate stacks, each hung on three tubes ----
   const counter = tagged(new THREE.Group(), 'counter');
   {
-    const arms = [];
+    const arms = [], knots = [];
     for (const s of [-1, 1]) {
-      const W = v(s * 2.15, -1.25, 1.85);
-      arms.push([v(s * BEAR_X, 0, 0), W], [hexPt(RIM, s > 0 ? 5 : 4, DZ1), W], [hexPt(1.25, s > 0 ? 5 : 4, DZ1), W]);
-      const w = box(0.75, 1.15, 1.25, red, W.x, W.y - 0.1, W.z + 0.3);
-      for (let k = 0; k < 3; k++) counter.add(box(0.85, 0.12, 1.35, red, W.x, W.y - 0.6 + k * 0.45, W.z + 0.3)); // ribbed plates
-      counter.add(w);
+      const W = v(s * 2.12, -0.35, 1.55), up = s > 0 ? 2 : 4, lo = s > 0 ? 1 : 5;
+      arms.push([corner(RIM - 0.12, up, D1), W], [corner(RIM - 0.12, lo, D1), W], [corner(RIM - 0.2, 0, D1), W]);
+      knots.push(W);
+      for (let k = 0; k < 4; k++) counter.add(roundBox(M, 0.62, 1.7, 0.125, red, W.x, W.y - 0.1, W.z + 0.1 + k * 0.14, 0.015));
+      counter.add(roundBox(M, 0.3, 0.5, 0.16, red, W.x, W.y, W.z - 0.02, 0.02));
     }
-    counter.add(tubes(arms, 0.09, red));
+    counter.add(pipes(M, arms, 0.085, red), nodes(M, knots, 0.14, red));
+    if (M.hi) counter.add(pipes(M, arms.map(([a, b]) => [a.clone().lerp(b, 0.1), a.clone().lerp(b, 0.13)]), 0.13, red), pipes(M, arms.map(([a, b]) => [a.clone().lerp(b, 0.84), a.clone().lerp(b, 0.87)]), 0.13, red));
   }
-  el.add(counter);
+  el.add(bake(counter));
 
-  // ---- Fork on the azimuth bearing ----
+  // ---- Azimuth fork: box head, bearing arms, jack, cabinets ----
   const fork = tagged(new THREE.Group(), 'fork');
   {
-    fork.add(box(1.5, 0.55, 1.3, red, 0, 2.85, 0));
-    const arms = [];
+    fork.add(cyl(0.66, 0.66, 0.12, M.steelDark, 0, 2.31, 0, 48), cyl(0.6, 0.6, 0.12, red, 0, 2.43, 0, 48));
+    if (M.hi) fork.add(boltCircle(M, 0.68, 60, 0.018, 0.1, M.steelDark, 2.31)); // gear teeth of the slewing ring
+    fork.add(roundBox(M, 1.25, 0.6, 1.15, red, 0, 2.78, 0, 0.04));
     for (const s of [-1, 1]) {
-      arms.push([v(s * 0.6, 3.05, -0.5), v(s * BEAR_X, PIVOT_H, -0.05)], [v(s * 0.6, 3.05, 0.5), v(s * BEAR_X, PIVOT_H, 0.05)],
-                [v(s * 0.7, 2.7, 0), v(s * BEAR_X, PIVOT_H - 0.55, 0)], [v(s * BEAR_X, PIVOT_H - 0.55, 0), v(s * BEAR_X, PIVOT_H, 0)]);
-      fork.add(box(0.5, 0.6, 0.6, red, s * BEAR_X, PIVOT_H, 0));
-      fork.add(box(0.35, 0.8, 0.5, red, s * (BEAR_X - 0.45), PIVOT_H - 0.25, 0.35)); // elevation drive
+      const sh = new THREE.Shape(); // flared side plates up to the bearings
+      sh.moveTo(-0.62, 2.48); sh.lineTo(0.62, 2.48); sh.lineTo(0.62, 2.95); sh.lineTo(0.24, PIVOT_H + 0.24); sh.lineTo(-0.24, PIVOT_H + 0.24); sh.lineTo(-0.62, 2.95); sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false }); g.rotateY(Math.PI / 2);
+      fork.add(solid(g, red, s * BEAR_X - 0.03, 0, 0), box(0.5, 0.07, 1.1, red, s * (BEAR_X - 0.3), 2.9, 0), box(0.5, 0.07, 1.1, red, s * (BEAR_X - 0.3), 2.5, 0));
+      fork.add(cylX(0.24, 0.16, red, s * (BEAR_X + 0.02), PIVOT_H, 0), cylX(0.13, 0.75, M.steelDark, s * (BEAR_X - 0.2), PIVOT_H, 0));
+      // electrical cabinets on a frame behind the fork
+      fork.add(roundBox(M, 0.62, 1.75, 0.5, M.camera, s * 0.42, 1.75, 1.42, 0.02), box(0.1, 0.1, 0.8, red, s * 0.75, 2.62, 0.95));
+      if (M.hi) fork.add(box(0.5, 1.6, 0.02, M.camera, s * 0.42, 1.75, 1.68), box(0.03, 0.14, 0.04, M.steelDark, s * 0.24, 1.8, 1.7));
     }
-    fork.add(tubes(arms, 0.13, red, true));
-    const bearing = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.18, 40), M.dark);
-    bearing.position.y = 2.55;
-    fork.add(bearing);
+    fork.add(girders([[v(-0.8, 0.82, 1.42), v(0.8, 0.82, 1.42)], [v(-0.8, 2.68, 1.42), v(0.8, 2.68, 1.42)], [v(-0.78, 0.82, 1.42), v(-0.78, 2.68, 1.42)], [v(0.78, 0.82, 1.42), v(0.78, 2.68, 1.42)]], 0.08, 0.5, red, v(0, 0, 1)));
+    if (M.hi) for (const s of [-1, 1]) fork.add(cyl(0.07, 0.07, 0.3, M.steelDark, s * 0.45, 2.62, -0.66, 16), cyl(0.05, 0.05, 0.16, new THREE.MeshStandardMaterial({ color: srgb(0x2456a8), roughness: 0.4 }), s * 0.45, 2.84, -0.66, 16));
   }
-  az.add(fork);
+  az.add(bake(fork));
 
-  // ---- Tower: flared conical column on a pad ----
+  // Ball-screw jack between the fork and the dish; stretches with elevation
+  const jack = tagged(new THREE.Group(), 'fork'), jackA = v(0, 2.95, 0.72), jackB = v(0, 1.25, D0 + 0.12), jackEnd = v(0, 0, 0), jackDir = v(0, 0, 0);
+  const jackBody = cyl(0.075, 0.075, 0.7, M.steelDark, 0, 0.35, 0, 18), jackRod = cyl(0.035, 0.035, 1, M.alu, 0, 0.5, 0, 14);
+  jack.add(jackBody, jackRod); jack.position.copy(jackA); az.add(jack);
+  function onElevation() {
+    const a = el.rotation.x;
+    jackEnd.copy(jackB).applyAxisAngle(v(1, 0, 0), a).add(el.position);
+    const len = jackDir.subVectors(jackEnd, jackA).length();
+    jack.quaternion.setFromUnitVectors(UP, jackDir.normalize());
+    jackRod.scale.y = len; jackRod.position.y = len / 2;
+    jackBody.scale.y = Math.min(1, len / 0.8); jackBody.position.y = 0.35 * jackBody.scale.y;
+  }
+  onElevation();
+
+  // ---- Base: ribbed cone, access door, foundation ----
   const tower = tagged(new THREE.Group(), 'tower');
   {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.9, 2.2, 40), red);
-    col.position.y = 1.4;
-    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.05, 0.3, 40), red);
-    foot.position.y = 0.15;
-    const bolts = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.04, 6, 40), M.dark);
-    bolts.rotation.x = Math.PI / 2; bolts.position.y = 0.05;
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.3, 3.2), M.concrete);
-    pad.position.y = -0.1; pad.receiveShadow = true;
-    col.castShadow = foot.castShadow = true;
-    const door = box(0.55, 0.9, 0.08, red, 0, 1.0, 0.76);
-    door.rotation.x = -0.14;
-    tower.add(col, foot, bolts, pad, door);
+    tower.add(cyl(0.98, 0.56, 2.1, red, 0, 1.2, 0, 56), cyl(1.14, 1.14, 0.06, red, 0, 0.18, 0, 56), cyl(0.64, 0.64, 0.06, red, 0, 2.23, 0, 48));
+    for (let i = 0; i < 12; i++) { // stiffening ribs
+      const a = (i + 0.5) / 12 * Math.PI * 2, sh = new THREE.Shape();
+      sh.moveTo(0.5, 2.2); sh.lineTo(0.6, 2.2); sh.lineTo(1.1, 0.2); sh.lineTo(0.9, 0.2); sh.closePath();
+      const g = new THREE.ExtrudeGeometry(sh, { depth: 0.02, bevelEnabled: false }), r = solid(g, red); r.rotation.y = -a; tower.add(r);
+    }
+    const door = roundBox(M, 0.5, 0.95, 0.07, red, 0, 1.02, 0.82, 0.03); door.rotation.x = -0.2;
+    tower.add(door, box(0.05, 0.14, 0.05, M.steelDark, 0.16, 1.05, 0.88));
+    if (M.hi) tower.add(boltCircle(M, 1.06, 24, 0.03, 0.12, M.galv, 0.24));
+    tower.add(box(4.6, 0.5, 4.6, M.concrete, 0, -0.1, 0));
   }
-  root.add(tower);
+  root.add(bake(tower));
 
   return {
     kind: 'SST', info: SST_INFO, root, az, el, pixels, pixPts: sstCameraLayout.pts, camR: 0.2, pixPitch: SST_PIX_PITCH, F: SST_OPTICS.F_EQ, camZ: CAM_Z, dishZ: DISH_Z, pivotH: PIVOT_H,
     labelHeight: 9, slewRate: 6, // illustrative
+    onElevation,
     parts: { mirrors, dish, mast, m2 },
-    pads: [[0, 0, 2.5]],
+    pads: [[0, 0, 3.6]],
     optics: { C1, R1, C2, R2, panelPts, PANEL },
   };
 }

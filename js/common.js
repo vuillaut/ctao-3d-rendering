@@ -7,23 +7,106 @@ const unitBox = new THREE.BoxGeometry(1, 1, 1);
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 const tagged = (obj, key) => { obj.userData.info = key; return obj; };
 
-function makeMaterials() {
+// ---- Smooth noise, used for terrain and skies ----
+const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hash = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h); };
+function vnoise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+  const u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy);
+  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+  return (a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w) * 2 - 1;
+}
+const fbm = (x, y, oct = 4) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < oct; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; };
+
+// hex colours are sRGB; r128 materials expect linear values
+const srgb = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+
+// Tileable greyscale noise, used to break up flat paint and metal
+function noiseCanvas(size, lo, hi, cells = [8, 24, 64]) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const g = c.getContext('2d'), img = g.createImageData(size, size), acc = new Float32Array(size * size);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  cells.forEach((n, o) => {
+    const grid = Array.from({ length: n * n }, rnd), amp = 1 / (o + 1.5);
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const u = x / size * n, w = y / size * n, i = u | 0, j = w | 0, fx = u - i, fy = w - j;
+      const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy), G = (a, b) => grid[(b % n) * n + (a % n)];
+      acc[y * size + x] += amp * ((G(i, j) * (1 - sx) + G(i + 1, j) * sx) * (1 - sy) + (G(i, j + 1) * (1 - sx) + G(i + 1, j + 1) * sx) * sy);
+    }
+  });
+  let mn = Infinity, mx = -Infinity;
+  for (const a of acc) { mn = Math.min(mn, a); mx = Math.max(mx, a); }
+  for (let i = 0; i < acc.length; i++) { const k = lo + (hi - lo) * (acc[i] - mn) / (mx - mn); img.data.set([k, k, k, 255], i * 4); }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+function canvasTexture(c, repeat = 1, colour = true) {
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat);
+  t.anisotropy = 8;
+  if (colour) t.encoding = THREE.sRGBEncoding;
+  return t;
+}
+// Alpha cut-outs: bar grating (platform floors) and round holes (perforated sheet)
+function cutoutTexture(kind) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  if (kind === 'grating') {
+    g.fillStyle = '#fff';
+    for (let i = 0; i < 128; i += 16) g.fillRect(i, 0, 5, 128);
+    g.fillRect(0, 0, 128, 8); g.fillRect(0, 64, 128, 8);
+  } else {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);
+    g.globalCompositeOperation = 'destination-out';
+    for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { g.beginPath(); g.arc(32 + 64 * x, 32 + 64 * y, 19, 0, 7); g.fill(); }
+  }
+  return canvasTexture(c);
+}
+
+// hi: full detail for the single-telescope pages. The array pages use lighter geometry.
+function makeMaterials({ hi = false } = {}) {
+  const std = (hex, metalness, roughness, extra) => new THREE.MeshStandardMaterial(Object.assign({ color: srgb(hex), metalness, roughness }, extra));
+  const worn = canvasTexture(noiseCanvas(256, 234, 255)), spangle = canvasTexture(noiseCanvas(256, 200, 255, [20, 46, 90]));
+  const rough = canvasTexture(noiseCanvas(256, 150, 255), 1, false);
+  const grating = cutoutTexture('grating'), holes = cutoutTexture('holes');
   return {
-    white: new THREE.MeshStandardMaterial({ color: 0xe8eaed, metalness: 0.25, roughness: 0.5 }),
-    grey: new THREE.MeshStandardMaterial({ color: 0xa9afb6, metalness: 0.45, roughness: 0.45 }),
-    lstRed: new THREE.MeshStandardMaterial({ color: 0x5e0d10, metalness: 0.35, roughness: 0.6 }),
-    mstRed: new THREE.MeshStandardMaterial({ color: 0x7a0c10, metalness: 0.3, roughness: 0.5 }),
-    cfrp: new THREE.MeshStandardMaterial({ color: 0x5b6067, metalness: 0.3, roughness: 0.55 }),
-    mirror: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.16 }),
-    mirrorBack: new THREE.MeshStandardMaterial({ color: 0xa9afb5, metalness: 0.4, roughness: 0.5 }),
-    camera: new THREE.MeshStandardMaterial({ color: 0xf1f3f4, metalness: 0.15, roughness: 0.45 }),
-    concrete: new THREE.MeshStandardMaterial({ color: 0xa3a4a6, roughness: 0.9 }),
-    dark: new THREE.MeshStandardMaterial({ color: 0x14171c, metalness: 0.2, roughness: 0.35 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0xdfe9f5, metalness: 0.6, roughness: 0.05, transparent: true, opacity: 0.18, depthWrite: false }),
-    rope: new THREE.LineBasicMaterial({ color: 0xc9d1dc, transparent: true, opacity: 0.75 }),
-    rail: new THREE.LineBasicMaterial({ color: 0xb8bec6 }),
+    hi,
+    white: std(0xeceeee, 0.0, 0.42, { map: worn }),                              // painted CFRP tubes
+    grey: std(0xc3c8cc, 0.3, 0.5, { map: spangle }),
+    galv: std(0xc6cbcf, 0.35, 0.52, { map: spangle, roughnessMap: rough }),      // hot-dip galvanised steel
+    steelDark: std(0x949ba1, 0.35, 0.5, { map: spangle }),
+    alu: std(0xdde0e3, 0.5, 0.38),
+    lstRed: std(0xac2820, 0.05, 0.42, { map: worn }),
+    mstRed: std(0xab241f, 0.05, 0.4, { map: worn }),
+    sstRed: std(0xab241e, 0.05, 0.42, { map: worn }),
+    cfrp: std(0x5b6067, 0.3, 0.55),
+    mirror: std(0xf6f9fc, 1.0, 0.045),
+    mirrorBack: std(0xd8d3c8, 0.2, 0.5),                                        // back sheet of the sandwich panels
+    camera: std(0xf1f3f2, 0.0, 0.35),
+    concrete: std(0xb3b0a9, 0.0, 0.95, { map: worn }),
+    dark: std(0x1b1e22, 0.3, 0.45),
+    black: std(0x3a3e43, 0.1, 0.6),
+    glass: new THREE.MeshStandardMaterial({ color: 0xdfe9f5, metalness: 0.6, roughness: 0.05, transparent: true, opacity: 0.14, depthWrite: false }),
+    grating: std(0xc6cbcf, 0.35, 0.5, { map: grating, alphaTest: 0.5, side: THREE.DoubleSide }),
+    perfRed: std(0xb02a22, 0.05, 0.45, { map: holes, alphaTest: 0.5, side: THREE.DoubleSide }),
+    ropeDark: std(0x3c4045, 0.1, 0.6),
+    rope: new THREE.LineBasicMaterial({ color: 0x5d6670, transparent: true, opacity: 0.8 }),
+    rail: new THREE.LineBasicMaterial({ color: 0x8d949b }),
     cable: new THREE.LineBasicMaterial({ color: 0x4a4f57 }),
   };
+}
+
+// Reflections for the telescopes in the night scenes. Brighter than the real night sky, so that
+// mirrors and steel stay readable; the terrain keeps the dark sky.
+function telescopeEnvironment(renderer, M) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const ctx = c.getContext('2d'), grad = ctx.createLinearGradient(0, 0, 0, 256);
+  [[0, '#5b7fc0'], [0.3, '#7f9fd6'], [0.49, '#c3d2ea'], [0.52, '#6b6a63'], [1, '#4a4843']].forEach(([t, col]) => grad.addColorStop(t, col));
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 512, 256);
+  const tex = canvasTexture(c); tex.mapping = THREE.EquirectangularReflectionMapping;
+  const env = new THREE.PMREMGenerator(renderer).fromEquirectangular(tex).texture;
+  for (const m of Object.values(M)) if (m && m.isMeshStandardMaterial) m.envMap = env;
 }
 
 // One InstancedMesh for many members: segs = [[a, b], ...]. square = box section (girders).
@@ -118,7 +201,7 @@ function addCameraFace(group, camZ, M) {
 
 // Twilight sky: gradient dome, stars, environment map, lights. Returns the key light.
 function addTwilightSky(scene, renderer, { domeRadius = 900, shadowExtent = 60, night = false } = {}) {
-  const SKY = night ? { top: 0x02040c, mid: 0x060c1e, horizon: 0x101a30, hemi: 0.12, key: 0.22 } : { top: 0x0f2a6b, mid: 0x4a74c4, horizon: 0xb9c9e6, hemi: 0.55, key: 1.3 };
+  const SKY = night ? { top: 0x02040c, mid: 0x060c1e, horizon: 0x101a30, hemi: 0.13, key: 0.26 } : { top: 0x0f2a6b, mid: 0x4a74c4, horizon: 0xb9c9e6, hemi: 0.55, key: 1.3 };
   const dome = new THREE.Mesh(new THREE.SphereGeometry(domeRadius, 48, 24), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(SKY.top) }, mid: { value: new THREE.Color(SKY.mid) }, horizon: { value: new THREE.Color(SKY.horizon) } },
