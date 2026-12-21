@@ -13,13 +13,15 @@ On both array pages all telescopes point together. Showers are simulated, projec
 
 ## Code layout
 
-- `js/common.js`: geometry helpers, materials, sky, the 1855-pixel camera face and pixel colours.
+- `js/common.js`: geometry helpers, noise, materials, night sky, the 1855-pixel camera face and pixel colours.
+- `js/parts.js`: modelling kit shared by the telescope builders: struts, ball nodes, ropes, box beams, gratings, handrails, stairs, people, and `bake()`, which merges meshes to keep the draw-call count low.
 - `js/lstcam.js`: LSTCam pixel positions from the prod6 camera description, used for the LST and MST cameras.
 - `js/lst.js`, `js/mst.js`, `js/sst.js`, `js/magic.js`: one builder per telescope type.
+- `js/viewer.js`: the scene shared by the three telescope pages (ground, sky, day/dusk/night light, people for scale, controls, picking).
 - `js/array.js`: the array scene (terrain, roads, pointing, showers, event display, picking), configured per site by `ctao-north.html` and `ctao-south.html`.
-- `css/array.css`: shared styles for the array pages.
+- `css/viewer.css`, `css/array.css`: shared styles for the telescope pages and the array pages.
 
-`sst.html` uses the shared builders. `lst.html` and `mst.html` still carry their own copy of that code.
+The telescope pages and the array pages use the same builders. The telescope pages call `makeMaterials({ hi: true })`, which adds small parts (bolts, stairs, facet brackets); the array pages leave them out. Add `?light=dusk` or `?light=night` to a telescope page to open it in that light.
 
 ## Sources and accuracy
 

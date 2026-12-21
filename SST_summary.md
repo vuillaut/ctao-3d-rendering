@@ -37,19 +37,20 @@ The Small-Sized Telescope (SST) covers CTAO's highest energies, up to several hu
 1. **Base and tower (column).** A conical steel tower on a concrete pad. It holds the azimuth bearing and drive [S].
 2. **Fork.** Sits on the azimuth bearing, carries the elevation bearings and drives, and joins the telescope to the tower [S].
 3. **Primary dish (M1 support).** Large and flat, built in two halves, about 4.7 t [S]. A grated walkway runs round its edge [P].
-4. **Mast.** A slim quadrupod (four legs) with eccentric symmetry, fixed to the dish. It carries the M2 housing [S].
+4. **M2 support.** A tripod fixed to the dish [S, SPIE 2024]. The ASTRI-Horn prototype had an eccentric quadrupod instead [S]. The braces to the central tube are drawn from images [P].
 5. **Central tube.** Runs from the dish centre up to the camera [P].
 6. **Secondary (M2) with housing.** A monolithic curved mirror in a faceted housing at the top of the mast [S, P].
-7. **Counterweights.** Ballast on two long arms, balancing the mast and M2 [S].
+7. **Counterweights.** Ballast on two long arms, balancing the mast and M2 [S]. Drawn as two plate stacks, each hung from the dish by three tubes [P].
 
 ## What the 3D model simplifies
 
 - M1 and M2 are drawn as spheres (M1 radius 8 m, M2 concave, radius 2.17 m), which puts the camera about 0.52 m from M2 and gives an equivalent focal length of about 2.1 m near the axis. The real surfaces are high-order aspheric polynomials [S]. Spheres alone focus badly: rays from the outer M1 ring would land up to 25 cm off-centre. So the ray display is schematic. It treats M1 as a paraboloid, intersects M2, then draws the last leg to the ideal focus, the correction the aspheric surfaces provide.
 - The camera modules form a 6 × 6 grid minus the four corners (32 modules) on the curved focal surface. I took the layout from CHEC-S [R] and the pixel pitch as 6.5 mm.
-- The tower height, fork shape, elevation axis height (about 3.6 m), counterweight positions and the M2 housing shape are estimated from the images.
+- The tower height, fork shape, elevation axis height (about 3.6 m), counterweight positions, ball-screw jack, cabinets and the M2 cover are estimated from the images.
 
 ## Sources
 
+- [Status of the small-sized telescopes programme for the CTAO (SPIE, 2024)](https://doi.org/10.1117/12.3019790)
 - [The Small-Sized Telescopes for the Southern Site of the Cherenkov Telescope Array (ICRC 2021)](https://arxiv.org/pdf/2110.14527)
 - [The ASTRI SST-2M Prototype: Structure and Mirror](https://arxiv.org/pdf/1307.4851)
 - [The small-sized telescope of CTAO (INAF)](https://openaccess.inaf.it/entities/publication/b2b50a56-e1dd-49c3-8ed4-66cf6042dc3e)

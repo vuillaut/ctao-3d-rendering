@@ -39,7 +39,7 @@ The prod6 positions are in the ctapipe ground frame (x = north, y = west, z up) 
 
 MSTN numbering is prod6 ID − 4.
 
-**Heights.** I treat z as the height of each telescope's elevation axis above 2156 m. The ground height is then z minus the axis height of the 3D model (LST 14.5 m, MST 10.4 m, MAGIC 9.5 m). That interpretation is an assumption. The ground heights it gives agree between neighbours: MAGIC-I/II come out at about 34–35 m and LST-1 at 30.5 m.
+**Heights.** I treat z as the height of each telescope's elevation axis above 2156 m. The ground height is then z minus the axis height of the 3D model (LST 16.5 m, MST 10.4 m, MAGIC 9.5 m). That interpretation is an assumption. The ground heights it gives agree between neighbours: MAGIC-I/II come out at about 34–35 m and LST-1 at 28.5 m.
 
 ## Status
 

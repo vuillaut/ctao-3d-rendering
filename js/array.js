@@ -1,5 +1,5 @@
 // Generic CTAO array scene: terrain, telescopes, roads, pointing, air showers, event display.
-// Needs three.js r128, OrbitControls, common.js and the telescope builders loaded first.
+// Needs three.js r128, OrbitControls, common.js, parts.js and the telescope builders loaded first.
 // initArray(SITE) reads its controls from fixed element ids (see ctao-north.html).
 //
 // SITE = {
@@ -17,18 +17,8 @@
 //   impactRadius (m), energy: [Emin, Emax] (TeV), startPointing: [az, el], terrainText,
 // }
 
-const AXIS_H = { LST: 14.5, MST: 10.4, SST: 3.6, MAGIC: 9.5 };
+const AXIS_H = { LST: 16.5, MST: 10.4, SST: 3.6, MAGIC: 9.5 };
 const world = (E, N, y = 0) => new THREE.Vector3(E, y, -N); // x = East, z = South
-
-const smoothstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const hash = (i, j) => { const h = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return h - Math.floor(h); };
-function vnoise(x, y) {
-  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
-  const u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy);
-  const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
-  return (a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w) * 2 - 1;
-}
-const fbm = (x, y, oct = 4) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < oct; o++) { s += a * vnoise(x * f, y * f); a *= 0.5; f *= 2.03; } return s; };
 
 function initArray(SITE) {
   const $ = (id) => document.getElementById(id);
@@ -52,6 +42,7 @@ function initArray(SITE) {
   controls.maxPolarAngle = Math.PI * 0.49;
   controls.maxDistance = SITE.maxDistance;
   const M = makeMaterials();
+  telescopeEnvironment(renderer, M);
   const [cE, cN] = SITE.center;
   const key = addTwilightSky(scene, renderer, { domeRadius: 60000, shadowExtent: SITE.shadowExtent, night: true });
   key.target.position.copy(world(cE, cN));
@@ -185,14 +176,17 @@ function initArray(SITE) {
       const near = pts.reduce((a, b) => Math.hypot(b[0] - aE, b[1] - aN) < Math.hypot(a[0] - aE, a[1] - aN) ? b : a);
       roadEdges.push([near, [aE, aN]]);
     }
+    const padR = (e, n) => { const t = telescopes.find(t => t.E === e && t.N === n); return t ? t.pads[0][2] - 1 : 0; };
     const verts = [], idx = [], W = 2.6;
     for (const [[e0, n0], [e1, n1]] of roadEdges) {
-      const len = Math.hypot(e1 - e0, n1 - n0), ux = (e1 - e0) / len, un = (n1 - n0) / len, steps = Math.ceil(len / 3);
+      const len = Math.hypot(e1 - e0, n1 - n0), ux = (e1 - e0) / len, un = (n1 - n0) / len;
+      // stop at the edge of each foundation
+      const a = padR(e0, n0), run = len - a - padR(e1, n1), steps = Math.ceil(run / 3);
       for (let k = 0; k <= steps; k++) {
-        const E = e0 + ux * len * k / steps, N = n0 + un * len * k / steps;
+        const E = e0 + ux * (a + run * k / steps), N = n0 + un * (a + run * k / steps);
         for (const s of [-1, 1]) {
           const e = E - un * W * s, n = N + ux * W * s;
-          verts.push(e, terrainH(e, n) + 0.25, -n);
+          verts.push(e, terrainH(e, n) + 0.12, -n);
         }
         if (k) { const b = verts.length / 3 - 4; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
       }
@@ -285,11 +279,13 @@ function initArray(SITE) {
     for (const t of telescopes) {
       const wantEl = parked && t.kind === 'LST' ? -5 : tgtEl; // LSTs park slightly below the horizon
       const dAz = ((tgtAz - t.curAz + 540) % 360) - 180;       // shortest way round
-      const dEl = wantEl - t.curEl, step = t.slewRate * dt;
-      t.curAz += Math.sign(dAz) * Math.min(Math.abs(dAz), step);
-      t.curEl += Math.sign(dEl) * Math.min(Math.abs(dEl), step * 0.5);
+      const dEl = wantEl - t.curEl, [stepAz, stepEl] = slewStep(t, t.curEl, dAz, wantEl, t.slewRate * dt);
+      if (!stepAz && !stepEl && t.posed) { if (!t.context && Math.abs(dAz) < 0.3 && Math.abs(dEl) < 0.3) onTarget++; continue; }
+      t.posed = true;
+      t.curAz += stepAz; t.curEl += stepEl;
       t.az.rotation.y = -THREE.MathUtils.degToRad(t.curAz);
       t.el.rotation.x = THREE.MathUtils.degToRad(t.curEl);
+      if (t.onElevation) t.onElevation();
       if (!t.context && Math.abs(dAz) < 0.3 && Math.abs(dEl) < 0.3) onTarget++;
     }
     return onTarget;
