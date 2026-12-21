@@ -1,0 +1,73 @@
+/* 3D pages: canvas under the top bar, panels on top. Needs base.css. */
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--night); color: var(--white); font-size: 15px; line-height: 1.4; }
+#view { position: fixed; inset: 0; }
+#view canvas { display: block; touch-action: none; }
+.topbar { position: fixed; inset: 0 0 auto; z-index: 3; height: 48px; padding: 0 16px; background: var(--night); }
+
+.panel { position: fixed; z-index: 2; background: rgba(13, 21, 42, 0.9); border-radius: 6px; }
+#controls { top: 60px; left: 12px; width: 272px; max-height: calc(100vh - 72px - 150px); overflow-y: auto; }
+#events { top: 60px; right: 12px; width: 364px; max-height: calc(100vh - 72px); overflow-y: auto; }
+#info { bottom: 12px; left: 12px; width: 380px; max-width: calc(100vw - 24px); padding: 12px 14px; }
+
+summary { padding: 11px 14px; cursor: pointer; list-style: none; position: relative; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; position: absolute; right: 16px; top: 17px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+[open] > summary::after { transform: translateY(4px) rotate(-135deg); }
+summary:focus-visible { outline-offset: -3px; }
+.body { padding: 0 14px 12px; }
+h1, #events h2 { display: inline; margin: 0; font-size: 17px; font-weight: 680; font-stretch: 106%; }
+.sub { color: var(--muted); font-size: 14px; margin-bottom: 10px; }
+
+label { display: block; }
+.slide { margin: 8px 0; }
+.slide span { font-variant-numeric: tabular-nums; font-weight: 600; }
+input[type=range] { display: block; width: 100%; margin: 4px 0 0; accent-color: var(--flash); }
+input[type=checkbox] { accent-color: var(--flash); width: 15px; height: 15px; margin: 0; flex: none; }
+.check { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.group { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+
+button, select { font: inherit; font-size: 14px; color: var(--white); background: rgba(255, 255, 255, 0.11); border: 0; border-radius: 4px; padding: 6px 10px; cursor: pointer; }
+button:hover, select:hover { background: rgba(255, 255, 255, 0.2); }
+select { width: 100%; margin-top: 4px; }
+option { background: var(--night-2); }
+.segments { gap: 0; background: rgba(255, 255, 255, 0.11); border-radius: 4px; }
+.segments button { flex: 1; background: none; }
+.segments button[aria-pressed=true] { background: var(--flash); color: var(--night); font-weight: 640; }
+
+#status { font-size: 14px; color: var(--muted); margin-top: 10px; }
+#status b { color: var(--white); font-weight: 600; }
+#info h2 { font-size: 16px; font-weight: 680; margin: 0 0 3px; }
+#info p { margin: 0; }
+#info .meta, .hint { color: var(--muted); font-size: 13px; }
+.hint { margin-top: 6px; }
+#evcanvas { display: block; width: 100%; height: auto; border-radius: 3px; }
+#evcap { font-size: 14px; color: var(--muted); margin-top: 8px; min-height: 4.2em; }
+#evcap b { color: var(--white); }
+
+/* Telescope names in the array scenes */
+.label { position: fixed; transform: translate(-50%, -100%); font-size: 12px; font-weight: 640; line-height: 1.3; padding: 1px 5px; border-radius: 3px; background: rgba(10, 16, 32, 0.78); pointer-events: none; white-space: nowrap; }
+.label.lst { color: #ffd27a; }
+.label.mst { color: #8fd3ff; }
+.label.sst { color: #b8f0a0; font-size: 11px; }
+.label.context { color: #c7cbd3; font-weight: 500; }
+.label.hit { box-shadow: 0 0 0 1.5px #ffe066; }
+
+@media (max-height: 800px) and (min-width: 641px) { /* low windows: info panel beside the controls */
+  .hint { display: none; }
+  #controls { max-height: calc(100vh - 72px); }
+  #info { left: 296px; max-width: calc(100vw - 308px); }
+}
+
+@media (max-width: 640px) { /* a line of script in each page folds the panels at first */
+  #controls, #events { top: 56px; width: auto; max-height: calc(100vh - 190px); }
+  #controls { left: 8px; }
+  #events { right: 8px; }
+  #controls[open], #events[open] { left: 8px; right: 8px; z-index: 3; }
+  #controls summary, #events summary { padding: 10px 34px 10px 12px; }
+  h1, #events h2 { font-size: 15px; }
+  details:not([open]) .place { display: none; }
+  #info { left: 8px; right: 8px; bottom: 8px; width: auto; max-width: none; padding: 10px 12px; }
+  .hint { display: none; }
+}

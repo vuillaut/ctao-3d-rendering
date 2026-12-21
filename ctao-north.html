@@ -20,47 +20,65 @@
   <meta name="twitter:description"
     content="The CTAO-North Alpha configuration at La Palma: 4 LSTs and 9 MSTs, with simulated air showers seen by every camera.">
   <meta name="twitter:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-ctao-north.png">
-  <link rel="stylesheet" href="css/array.css">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/scene.css">
 </head>
 
 <body>
+  <nav class="topbar" aria-label="Site">
+    <a class="brand" href="index.html">CTAO in 3D</a>
+    <ul>
+      <li><a href="lst.html">LST</a></li>
+      <li><a href="mst.html">MST</a></li>
+      <li><a href="sst.html">SST</a></li>
+      <li><a href="ctao-north.html" aria-current="page">North array</a></li>
+      <li><a href="ctao-south.html">South array</a></li>
+      <li><a href="about.html">How it works</a></li>
+    </ul>
+  </nav>
   <div id="view"></div>
   <div id="labels"></div>
 
-  <div id="controls" class="panel">
-    <h1>CTAO-North · Alpha configuration</h1>
-    <div class="sub">4 LSTs + 9 MSTs at La Palma</div>
-    <label>Azimuth: <span id="azv">180</span>°
+  <details id="controls" class="panel" open>
+    <summary><h1>CTAO-North<span class="place">, La Palma</span></h1></summary>
+    <div class="body">
+      <div class="sub">4 LSTs + 9 MSTs at La Palma</div>
+      <label>Fly to <select id="flyto">
+        <option value="">Overview</option>
+      </select></label>
+      <div class="group">
+        <label class="slide">Azimuth: <span id="azv">180</span>°
       <input id="az" type="range" min="0" max="360" step="1" value="180"></label>
-    <label>Elevation: <span id="elv">60</span>°
+        <label class="slide">Elevation: <span id="elv">60</span>°
       <input id="el" type="range" min="0" max="90" step="1" value="60"></label>
-    <div class="row">
-      <button id="park">Park</button>
-      <button id="zenith">Zenith</button>
-      <button id="grb">GRB alert</button>
-    </div>
-    <label>Shower energies <select id="spectrum">
+        <div class="row"><button id="park">Park</button><button id="zenith">Zenith</button><button id="grb">GRB alert</button></div>
+      </div>
+      <div class="group">
+        <div class="row"><button id="fireLow">Fire a 50 GeV shower</button><button id="fireHigh">Fire a 30 TeV shower</button></div>
+        <label>Shower energies <select id="spectrum">
         <option value="flat">Spread evenly (showcase)</option>
         <option value="crab">Realistic: Crab-like spectrum, E⁻²·⁵</option>
       </select></label>
-    <div class="row"><button id="fireLow">Fire a 50 GeV shower</button><button id="fireHigh">Fire a 30 TeV shower</button></div>
-    <div class="optional">
-      <label class="check"><input type="checkbox" id="tShowers" checked> Air showers</label>
-      <label class="check"><input type="checkbox" id="tLabels" checked> Labels</label>
-      <label class="check"><input type="checkbox" id="tMagic" checked> MAGIC (not CTAO)</label>
-      <label class="check"><input type="checkbox" id="tVeg" checked> Vegetation</label>
+      </div>
+      <div class="group">
+        <label class="check"><input type="checkbox" id="tShowers" checked> Air showers</label>
+        <label class="check"><input type="checkbox" id="tLabels" checked> Labels</label>
+        <label class="check"><input type="checkbox" id="tMagic" checked> MAGIC (not CTAO)</label>
+        <label class="check"><input type="checkbox" id="tVeg" checked> Vegetation</label>
+      </div>
+      <div id="status" role="status"></div>
     </div>
-    <label>Fly to <select id="flyto">
-        <option value="">Overview</option>
-      </select></label>
-    <div id="status"></div>
-  </div>
+  </details>
 
-  <div id="events" class="panel">
-    <h2>Event display</h2>
-    <canvas id="evcanvas" width="680" height="500"></canvas>
-    <div id="evcap">Showers start once all telescopes are on target.</div>
-  </div>
+  <details id="events" class="panel" open>
+    <summary><h2>What the cameras see</h2></summary>
+    <div class="body">
+      <canvas id="evcanvas" width="680" height="500"></canvas>
+      <div id="evcap">Showers start once all telescopes are on target.</div>
+    </div>
+  </details>
+  <script>if (innerWidth <= 640) document.querySelectorAll("details.panel").forEach(d => { d.open = false; });</script>
 
   <div id="info" class="panel">
     <h2 id="infoTitle">Click a telescope</h2>
