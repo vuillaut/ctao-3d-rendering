@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Draws the telescopes on a transparent background, all at the same scale (orthographic camera), for the
+     line-up on the home page. Open it and right-click a picture to save it, or call cutout(kind) from a script. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Telescope cut-outs</title><style>body{background:#6d9cc9}img{max-width:32%}</style></head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="../js/lstcam.js"></script>
+<script src="../js/common.js"></script>
+<script src="../js/parts.js"></script>
+<script src="../js/lst.js"></script>
+<script src="../js/mst.js"></script>
+<script src="../js/sst.js"></script>
+<script src="../js/viewer.js"></script>
+<script>
+const PX_PER_M = 40;
+// view: azimuth and height angle of the camera; hide: parts that stand apart from the telescope
+const KINDS = {
+  lst: { build: buildLST, el: 52, px: PX_PER_M, hide: ['access'] },
+  mst: { build: buildMST, el: 52, px: PX_PER_M, hide: ['stand', 'shelter'] },
+  sst: { build: buildSST, el: 52, px: 80, hide: [] },
+  person: { px: 160, hide: [] },
+};
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setClearColor(0, 0);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+const M = makeMaterials({ hi: true });
+M.mirror.envMapIntensity = 1.7; // lift the mirrors off the blue page background
+
+function cutout(kind) {
+  const K = KINDS[kind], L = LIGHTS.day, scene = new THREE.Scene();
+  const rad = THREE.MathUtils.degToRad, sunA = rad(L.sun[0]), sunE = rad(L.sun[1]);
+  const sun = v(Math.sin(sunA) * Math.cos(sunE), Math.sin(sunE), -Math.cos(sunA) * Math.cos(sunE));
+  const sky = skyMaterial(v(0.16, 0.11, 0.07)), U = sky.uniforms;
+  U.sun.value.copy(sun); U.zenith.value.set(...L.zenith); U.horizon.value.set(...L.horizon); U.glow.value.set(...L.glow); U.clouds.value = L.clouds; U.lit.value = 0.8;
+  const envScene = new THREE.Scene(); envScene.add(new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), sky));
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(envScene, 0, 0.1, 100).texture;
+  renderer.toneMappingExposure = L.exposure;
+  const key = new THREE.DirectionalLight(srgb(L.key), L.power);
+  key.position.copy(sun).multiplyScalar(160); key.castShadow = true; key.shadow.mapSize.set(4096, 4096); key.shadow.normalBias = 0.02; key.shadow.bias = -0.0004;
+  Object.assign(key.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 320 });
+  scene.add(key, new THREE.HemisphereLight(0xcfe0ff, 0x7f6d55, L.hemi));
+
+  let root;
+  if (K.build) {
+    const tel = K.build(M); root = tel.root;
+    tel.el.rotation.x = rad(K.el); if (tel.onElevation) tel.onElevation();
+    const c = new THREE.Color();
+    for (let i = 0; i < tel.pixPts.length; i++) tel.pixels.setColorAt(i, pixelColor(0.04 * Math.random(), c));
+  } else { root = person(M); root.rotation.y = 2.4; }
+  root.traverse(o => { if (K.hide.includes(o.userData.info)) o.visible = false; });
+  scene.add(root);
+
+  const W = 64, H = 56, dir = v(-0.68, 0.085, -0.73).normalize(), scale = kind === 'person' ? 0.06 : kind === 'sst' ? 0.25 : 1;
+  const cam = new THREE.OrthographicCamera(-W / 2 * scale, W / 2 * scale, H * 0.86 * scale, -H * 0.14 * scale, 1, 400);
+  cam.position.copy(dir).multiplyScalar(200); cam.lookAt(0, 0, 0);
+  renderer.setPixelRatio(1); renderer.setSize(W * scale * K.px, H * scale * K.px, false);
+  renderer.render(scene, cam);
+
+  // trim to the drawn pixels; report where the ground point (0, 0, 0) falls
+  const w = renderer.domElement.width, h = renderer.domElement.height, c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); g.drawImage(renderer.domElement, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data; let x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const out = document.createElement('canvas'); out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(c, -x0, -y0);
+  return { url: out.toDataURL('image/webp', 0.86), metres: [out.width / K.px, out.height / K.px], below: (y1 - h * 0.86) / K.px, centre: (w / 2 - x0) / K.px };
+}
+if (!location.hash) for (const k of Object.keys(KINDS)) { const i = new Image(); i.src = cutout(k).url; i.alt = k; document.body.append(i); }
+</script>
+</body>
+</html>

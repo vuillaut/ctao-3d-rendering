@@ -16,38 +16,50 @@
 <meta name="twitter:title" content="CTAO MST in 3D">
 <meta name="twitter:description" content="Interactive 3D model of CTAO&#x27;s 12 m Medium-Sized Telescope.">
 <meta name="twitter:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-mst.png">
-<link rel="stylesheet" href="css/viewer.css">
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/scene.css">
 </head>
 <body>
+<nav class="topbar" aria-label="Site">
+  <a class="brand" href="index.html">CTAO in 3D</a>
+  <ul>
+    <li><a href="lst.html">LST</a></li>
+    <li><a href="mst.html" aria-current="page">MST</a></li>
+    <li><a href="sst.html">SST</a></li>
+    <li><a href="ctao-north.html">North array</a></li>
+    <li><a href="ctao-south.html">South array</a></li>
+    <li><a href="about.html">How it works</a></li>
+  </ul>
+</nav>
 <div id="view"></div>
 
-<div id="controls" class="panel">
-  <h1>CTAO MST</h1>
-  <div class="sub">12 m dish · f = 16 m · 86 facets · about 8° field of view</div>
-  <label>Azimuth: <span id="azv">0</span>°
+<details id="controls" class="panel" open>
+    <summary><h1>Medium-Sized Telescope</h1></summary>
+    <div class="body">
+      <div class="sub">12 m dish · f = 16 m · 86 facets · about 8° field of view</div>
+      <div class="row segments" role="group" aria-label="Light"><button data-light="day">Day</button><button data-light="dusk">Dusk</button><button data-light="night">Night</button></div>
+      <div class="row"><button id="camView">Look at camera</button><button id="overview">Overview</button></div>
+      <div class="group">
+        <label class="slide">Azimuth: <span id="azv">0</span>°
     <input id="az" type="range" min="0" max="360" step="1" value="0"></label>
-  <label>Elevation: <span id="elv">35</span>°
+        <label class="slide">Elevation: <span id="elv">35</span>°
     <input id="el" type="range" min="0" max="90" step="1" value="35"></label>
-  <div class="row">
-    <button data-goto="0,0">Horizon</button>
-    <button data-goto="90,null">Zenith</button>
-    <button id="slew">Slew 180°</button>
-  </div>
-  <div class="row" role="group" aria-label="Light">
-    <button data-light="day">Day</button><button data-light="dusk">Dusk</button><button data-light="night">Night</button>
-  </div>
-  <div class="optional">
-    <label class="check"><input type="checkbox" id="tMirrors" checked> Mirror facets</label>
-    <label class="check"><input type="checkbox" id="tFrame" checked> Dish structure</label>
-    <label class="check"><input type="checkbox" id="tQuad" checked> Camera support</label>
-    <label class="check"><input type="checkbox" id="tRays"> Light rays to focus</label>
-    <label class="check"><input type="checkbox" id="tEvents" checked> Simulated shower images</label>
-    <label class="check"><input type="checkbox" id="tPeople" checked> People, for scale</label>
-  </div>
-  <div class="row"><button id="camView">Look at camera</button><button id="overview">Overview</button></div>
-</div>
+        <div class="row"><button data-goto="0,0">Horizon</button><button data-goto="90,null">Zenith</button><button id="slew">Slew 180°</button></div>
+      </div>
+      <div class="group">
+        <label class="check"><input type="checkbox" id="tMirrors" checked> Mirror facets</label>
+        <label class="check"><input type="checkbox" id="tFrame" checked> Dish structure</label>
+        <label class="check"><input type="checkbox" id="tQuad" checked> Camera support</label>
+        <label class="check"><input type="checkbox" id="tRays"> Light rays to focus</label>
+        <label class="check"><input type="checkbox" id="tEvents" checked> Simulated shower images</label>
+        <label class="check"><input type="checkbox" id="tPeople" checked> People, for scale</label>
+      </div>
+    </div>
+  </details>
+  <script>if (innerWidth <= 640) document.getElementById("controls").open = false;</script>
 
-<div id="info" class="panel">
+  <div id="info" class="panel">
   <h2 id="infoTitle">Click a part</h2>
   <p id="infoText">Drag to orbit, scroll to zoom, right-drag to pan. Click any part of the telescope to see what it does.</p>
   <div class="hint">Dish size, focal length, facet count and tower size follow published values. The beams, counterweights and head are shaped after photos and design images. The telescope only observes at night.</div>

@@ -217,8 +217,8 @@ function initViewer(cfg) {
   $('tEvents').onchange = e => { eventsOn = e.target.checked; };
 
   // ---- Views ----
-  function frame() { // on phones the panel covers the top of the screen: draw the scene lower
-    if (cam.aspect < 1) cam.setViewOffset(innerWidth, innerHeight, 0, -0.13 * innerHeight, innerWidth, innerHeight); else cam.clearViewOffset();
+  function frame() { // centre the scene in the space below the top bar
+    cam.setViewOffset(innerWidth, innerHeight, 0, -24, innerWidth, innerHeight);
   }
   function overview() {
     frame();

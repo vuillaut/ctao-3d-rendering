@@ -7,150 +7,37 @@
   <title>How the models work · CTAO 3D</title>
   <meta name="description"
     content="How the 3D telescope models are built, and the simplified physical model of gamma-ray air showers used on the array pages.">
-  <style>
-    :root {
-      --bg: #0d1a3a;
-      --card: rgba(255, 255, 255, 0.05);
-      --text: #e4e9f2;
-      --muted: #93a0b8;
-      --accent: #5cc8ff;
-      --border: rgba(255, 255, 255, 0.14);
-    }
-
-    html,
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font: 16px/1.6 system-ui, -apple-system, sans-serif;
-    }
-
-    main {
-      max-width: 780px;
-      margin: 0 auto;
-      padding: 48px 16px;
-    }
-
-    h1 {
-      font-size: 28px;
-      margin: 0 0 8px;
-    }
-
-    h2 {
-      font-size: 21px;
-      margin: 44px 0 8px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
-    }
-
-    h3 {
-      font-size: 16px;
-      margin: 24px 0 4px;
-      color: var(--accent);
-    }
-
-    p.lead,
-    .muted {
-      color: var(--muted);
-    }
-
-    a {
-      color: var(--accent);
-    }
-
-    code {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 0 4px;
-      font-size: 0.92em;
-    }
-
-    ul {
-      padding-left: 22px;
-    }
-
-    li {
-      margin: 4px 0;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-    }
-
-    table {
-      border-collapse: collapse;
-      margin: 12px 0;
-      font-size: 14px;
-    }
-
-    th,
-    td {
-      border: 1px solid var(--border);
-      padding: 5px 12px;
-      text-align: right;
-      white-space: nowrap;
-    }
-
-    th:first-child,
-    td:first-child {
-      text-align: left;
-    }
-
-    th {
-      background: var(--card);
-    }
-
-    .note {
-      margin: 20px 0;
-      padding: 14px 18px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--card);
-      font-size: 14px;
-      color: var(--muted);
-    }
-
-    .note strong {
-      color: var(--text);
-    }
-
-    nav.top {
-      font-size: 14px;
-      margin-bottom: 24px;
-    }
-
-    nav.toc {
-      font-size: 14px;
-      margin: 16px 0 0;
-    }
-
-    nav.toc a {
-      margin-right: 14px;
-    }
-
-    footer {
-      margin-top: 48px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-  </style>
+<link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/site.css">
 </head>
 
-<body>
-  <main>
-    <nav class="top"><a href="index.html">← All models</a></nav>
-    <h1>How the models work</h1>
-    <p class="lead">What the 3D models are made of, and what physics the simulated showers contain. Both are
-      simplified on purpose: the goal is to show how an imaging Cherenkov array works, not to replace a full
-      simulation.</p>
-    <nav class="toc">
+<body class="doc">
+  <nav class="topbar" aria-label="Site">
+    <a class="brand" href="index.html">CTAO in 3D</a>
+    <ul>
+      <li><a href="lst.html">LST</a></li>
+      <li><a href="mst.html">MST</a></li>
+      <li><a href="sst.html">SST</a></li>
+      <li><a href="ctao-north.html">North array</a></li>
+      <li><a href="ctao-south.html">South array</a></li>
+      <li><a href="about.html" aria-current="page">How it works</a></li>
+    </ul>
+  </nav>
+  <img class="banner" src="img/lst-dusk.webp" width="2000" height="840" alt="The LST model at dusk, seen from behind: the white lattice of the dish, the camera arch and the steel towers.">
+  <div class="cols">
+    <nav class="toc" aria-label="On this page">
       <a href="#imaging">The principle</a>
       <a href="#models">3D models</a>
       <a href="#showers">Shower model</a>
       <a href="#limits">Limits</a>
       <a href="#sources">Sources</a>
     </nav>
+  <main>
+    <h1>How the models work</h1>
+    <p class="lead">What the 3D models are made of, and what physics the simulated showers contain. Both are
+      simplified on purpose: the goal is to show how an imaging Cherenkov array works, not to replace a full
+      simulation.</p>
 
     <h2 id="imaging">The principle</h2>
     <p>A gamma ray hits the upper atmosphere and starts a cascade of electrons, positrons and photons. These
@@ -289,6 +176,7 @@
       <a href="https://github.com/vuillaut/ctao-3d-rendering">Source code</a> · Thomas Vuillaume
     </footer>
   </main>
+  </div>
 </body>
 
 </html>

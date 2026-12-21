@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>CTAO 3D Models</title>
   <meta name="description"
-    content="Interactive 3D models of the CTAO-North array at La Palma (4 LSTs + 9 MSTs) and of the LST and MST telescopes, with simulated air showers.">
+    content="Walk around the three CTAO telescopes in 3D, visit the arrays on La Palma and in the Atacama Desert, and see how they record showers of blue light.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="CTAO telescopes in 3D">
   <meta property="og:description"
-    content="Interactive 3D models of the CTAO-North array at La Palma (4 LSTs + 9 MSTs) and of the LST and MST telescopes, with simulated air showers.">
+    content="Walk around the three CTAO telescopes in 3D, visit the arrays on La Palma and in the Atacama Desert, and see how they record showers of blue light.">
   <meta property="og:url" content="https://vuillaut.github.io/ctao-3d-rendering/">
   <meta property="og:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-ctao-north.png">
   <meta property="og:image:width" content="1200">
@@ -18,153 +18,115 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="CTAO telescopes in 3D">
   <meta name="twitter:description"
-    content="Interactive 3D models of the CTAO-North array at La Palma (4 LSTs + 9 MSTs) and of the LST and MST telescopes, with simulated air showers.">
+    content="Walk around the three CTAO telescopes in 3D, visit the arrays on La Palma and in the Atacama Desert, and see how they record showers of blue light.">
   <meta name="twitter:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-ctao-north.png">
-  <style>
-    :root {
-      --bg: #0d1a3a;
-      --card: rgba(255, 255, 255, 0.05);
-      --text: #e4e9f2;
-      --muted: #93a0b8;
-      --accent: #5cc8ff;
-      --border: rgba(255, 255, 255, 0.14);
-    }
-
-    html,
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font: 16px/1.5 system-ui, -apple-system, sans-serif;
-    }
-
-    main {
-      max-width: 860px;
-      margin: 0 auto;
-      padding: 48px 16px;
-    }
-
-    h1 {
-      font-size: 28px;
-      margin: 0 0 8px;
-    }
-
-    p.lead {
-      color: var(--muted);
-      margin: 0 0 32px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-      gap: 16px;
-    }
-
-    a.card {
-      display: block;
-      padding: 18px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--card);
-      color: inherit;
-      text-decoration: none;
-    }
-
-    a.card:hover {
-      border-color: var(--accent);
-    }
-
-    a.card h2 {
-      font-size: 18px;
-      margin: 0 0 6px;
-      color: var(--accent);
-    }
-
-    a.card p {
-      margin: 0;
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .note {
-      margin-top: 32px;
-      padding: 16px 18px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--card);
-      color: var(--muted);
-      font-size: 14px;
-    }
-
-    .note strong {
-      color: var(--text);
-    }
-
-    .note a {
-      color: var(--accent);
-    }
-
-    footer {
-      margin-top: 40px;
-      color: var(--muted);
-      font-size: 13px;
-    }
-
-    footer a {
-      color: var(--accent);
-    }
-  </style>
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/site.css">
 </head>
 
-<body>
-  <main>
-    <h1>CTAO telescopes in 3D</h1>
-    <p class="lead">3D models of the Cherenkov Telescope Array Observatory's telescopes and arrays. This site is for
-      educational and demonstration purposes, the physics of the showers and telescopes has been simplified.</p>
-    <div class="grid">
-      <a class="card" href="ctao-north.html">
-        <h2>CTAO-North array</h2>
-        <p>Alpha configuration: 4 LSTs and 9 MSTs, with MAGIC, the terrain and simulated air
-          showers seen by every camera.</p>
-      </a>
-      <a class="card" href="ctao-south.html">
-        <h2>CTAO-South array</h2>
-        <p>Alpha configuration near Paranal, Chile: 14 MSTs and 37 SSTs in the Atacama Desert, with simulated air
-          showers seen by every camera.</p>
-      </a>
-      <a class="card" href="lst.html">
-        <h2>LST</h2>
-        <p>The 23 m Large-Sized Telescope: 198 facets, camera arch, elevation drive and access tower.</p>
-      </a>
-      <a class="card" href="mst.html">
-        <h2>MST</h2>
-        <p>The 12 m Medium-Sized Telescope: Davies-Cotton dish, quadrupod, counterweight and tower.</p>
-      </a>
-      <a class="card" href="sst.html">
-        <h2>SST</h2>
-        <p>The 4.3 m Small-Sized Telescope: dual-mirror optics, 2048-pixel SiPM camera, fork mount and counterweights.
-        </p>
-      </a>
-      <a class="card" href="about.html">
-        <h2>How it works</h2>
-        <p>How the 3D models are built, and the physical model of the air showers: development, light pool,
-          photoelectrons, trigger and timing.</p>
-      </a>
+<body class="home">
+  <div class="day">
+    <nav class="topbar" aria-label="Site">
+      <a class="brand" href="index.html">CTAO in 3D</a>
+      <ul>
+        <li><a href="lst.html">LST</a></li>
+        <li><a href="mst.html">MST</a></li>
+        <li><a href="sst.html">SST</a></li>
+        <li><a href="ctao-north.html">North array</a></li>
+        <li><a href="ctao-south.html">South array</a></li>
+        <li><a href="about.html">How it works</a></li>
+      </ul>
+    </nav>
+
+    <main class="wrap lineup">
+      <header class="intro">
+        <h1>Walk around the telescopes of CTAO</h1>
+        <p>The Cherenkov Telescope Array Observatory is being built to study gamma rays, the most energetic light there
+          is. Here are its three telescopes at the same scale, with a person next to the smallest. Pick one to open it
+          in 3D.</p>
+      </header>
+
+      <a class="pic sst" href="sst.html" tabindex="-1" aria-hidden="true">
+        <img class="scope" src="img/cutout-sst.webp" width="520" height="668" alt="">
+        <img class="person" src="img/cutout-person.webp" width="55" height="284" alt=""></a>
+      <a class="cap first" href="sst.html">
+        <strong>Small-Sized Telescope</strong>
+        <span class="size">4.3 m mirror</span>
+        For the highest energies. Those showers are bright but rare, so 37 telescopes spread out to catch them, all in
+        the south.
+        <br><span class="go">Open the SST</span></a>
+
+      <a class="pic mst" href="mst.html" tabindex="-1" aria-hidden="true">
+        <img class="scope" src="img/cutout-mst.webp" width="639" height="1072" alt=""></a>
+      <a class="cap second" href="mst.html">
+        <strong>Medium-Sized Telescope</strong>
+        <span class="size">12 m mirror</span>
+        For the middle of the energy range. Nine in the north, 14 in the south.
+        <br><span class="go">Open the MST</span></a>
+
+      <a class="pic lst" href="lst.html" tabindex="-1" aria-hidden="true">
+        <img class="scope" src="img/cutout-lst.webp" width="1178" height="1660" alt=""></a>
+      <a class="cap third" href="lst.html">
+        <strong>Large-Sized Telescope</strong>
+        <span class="size">23 m mirror</span>
+        For the faintest showers, at low energies. It turns half-way round in under 20 seconds to catch gamma-ray
+        bursts. Four in the north.
+        <br><span class="go">Open the LST</span></a>
+    </main>
+  </div>
+
+  <section class="night wrap">
+    <h2>At night they work together</h2>
+    <p class="lead">One shower lights up a disc of ground about 240 m across, so several telescopes see it at once, each
+      from its own side. Fire a shower and watch the cameras light up.</p>
+    <div class="sites">
+      <a class="site" href="ctao-north.html">
+        <img src="img/array-north.webp" width="1600" height="840" loading="lazy" alt="The CTAO-North model at night: four large telescopes and two medium ones above a sea of clouds.">
+        <h3>CTAO-North, La Palma</h3>
+        <p>4 LSTs and 9 MSTs near the top of the island, next to the two MAGIC telescopes.</p>
+        <span class="go">Visit the north</span></a>
+      <a class="site" href="ctao-south.html">
+        <img src="img/array-south.webp" width="1600" height="840" loading="lazy" alt="The CTAO-South model at night: a small red telescope in the foreground and medium ones across the desert.">
+        <h3>CTAO-South, Atacama Desert</h3>
+        <p>14 MSTs in the middle and 37 SSTs around them, spread over 1.6&nbsp;km near Paranal, Chile.</p>
+        <span class="go">Visit the south</span></a>
     </div>
-    <aside class="note">
-      <strong>Reuse freely.</strong> The code is released under the
-      <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a> license, and the documentation and
-      images under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Share, adapt and reuse
-      them, including in talks, teaching and papers. Just credit the work: a link to this site or to the
-      <a href="https://github.com/vuillaut/ctao-3d-rendering">repository</a> is enough.
-    </aside>
-    <footer>
-      See the
-      <a href="https://github.com/vuillaut/ctao-3d-rendering">repository</a> for the source code. Contributions are
-      welcome! <br>
-      Thomas Vuillaume
-    </footer>
-  </main>
+  </section>
+
+  <section class="film wrap">
+    <figure>
+      <canvas id="film" role="img" aria-label="Simulated camera image: a bright streak of light sweeps across a hexagonal grid of 1855 pixels."></canvas>
+      <figcaption>Simulated image in the 1855 pixels of the LST camera, slowed down about 100 million times</figcaption>
+    </figure>
+    <div>
+      <h2>What a camera records</h2>
+      <p>Gamma rays never reach the ground. One hits the top of the atmosphere and sets off a shower of particles, which
+        gives off a flash of blue light a few nanoseconds long. That flash is what the telescopes see.</p>
+      <p>The light draws a streak across the camera. Its direction tells where in the sky the gamma ray came from, and
+        its brightness tells how much energy it carried.</p>
+      <div class="row"><button id="again">Show another shower</button><a href="about.html">How the models work</a></div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div>
+        <p>This site is for education and demonstration. The physics of the showers and telescopes is simplified.</p>
+        <p>Reuse it freely, in talks, teaching and papers: the code is under
+          <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>, the documentation and images under
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. A link to this site or to the
+          repository is enough credit.</p>
+      </div>
+      <div>
+        <p>Made by Thomas Vuillaume</p>
+        <p><a href="https://github.com/vuillaut/ctao-3d-rendering">Source code on GitHub</a>. Contributions are welcome.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/lstcam.js"></script>
+  <script src="js/film.js"></script>
 </body>
 
 </html>
