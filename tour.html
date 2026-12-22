@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Follow one gamma ray · CTAO in 3D</title>
+  <meta name="description"
+    content="A two-minute tour: follow one gamma ray from a distant galaxy into the atmosphere, through a cascade of particles and into the cameras of the CTAO telescopes.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Follow one gamma ray">
+  <meta property="og:description"
+    content="A two-minute tour, from a distant galaxy to the cameras of the CTAO telescopes on La Palma.">
+  <meta property="og:url" content="https://vuillaut.github.io/ctao-3d-rendering/tour.html">
+  <meta property="og:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-tour.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/tour.css">
+</head>
+
+<body>
+  <div id="view"></div>
+  <canvas id="flat"></canvas>
+  <div id="fade"></div>
+  <nav class="topbar" aria-label="Site">
+    <a class="brand" href="index.html">CTAO in 3D</a>
+    <ul>
+      <li><a href="tour.html" aria-current="page">Tour</a></li>
+      <li><a href="lst.html">LST</a></li>
+      <li><a href="mst.html">MST</a></li>
+      <li><a href="sst.html">SST</a></li>
+      <li><a href="ctao-north.html">North array</a></li>
+      <li><a href="ctao-south.html">South array</a></li>
+      <li><a href="quiz.html">Game</a></li>
+      <li><a href="about.html">How it works</a></li>
+    </ul>
+  </nav>
+
+  <div id="ring"><span><b>1ES 1011+496</b>too faint for the eye, 2.6 billion light-years away</span></div>
+  <div id="hud"></div>
+  <div id="badge"></div>
+  <p id="caption" aria-live="polite"></p>
+
+  <section id="start">
+    <h1>Follow one gamma ray</h1>
+    <p>From a galaxy 2.6 billion light-years away, through the air above La Palma, into the cameras of thirteen
+      telescopes. It takes two minutes.</p>
+    <div class="row"><button id="go" class="main">Start</button><button data-real>What is real here?</button></div>
+  </section>
+
+  <section id="end" hidden>
+    <h2>That was one. Your turn.</h2>
+    <div class="cards">
+      <a href="quiz.html"><strong>Gamma ray or cosmic ray?</strong><span>Look at the camera images and decide. A computer plays against you.</span></a>
+      <a href="ctao-north.html"><strong>Run the array</strong><span>Fly around La Palma, choose a target and chase a gamma-ray burst.</span></a>
+      <a href="lst.html"><strong>Walk up to a telescope</strong><span>45 m tall, and it turns half-way round in 20 seconds.</span></a>
+    </div>
+    <div class="row"><button id="again">Watch again</button><button data-real>What is real here?</button></div>
+  </section>
+
+  <div id="bar">
+    <button id="play" aria-label="Pause"></button>
+    <div id="chapters"></div>
+    <button class="small wide" data-real>What is real?</button>
+    <button id="full" class="small wide">Full screen</button>
+    <button id="skip" class="small">Skip</button>
+  </div>
+
+  <dialog id="real" aria-labelledby="realTitle">
+    <h2 id="realTitle">What is real here?</h2>
+    <h3>Taken from the observatory's own simulations</h3>
+    <ul>
+      <li>The thirteen camera images, pixel by pixel, with the arrival time of the light. They belong to one simulated
+        gamma ray of 1.08 TeV. The simulation follows every particle and photon down to the electronics.</li>
+      <li>The place and direction of that shower, the height of its first collision, and the positions of the
+        telescopes.</li>
+      <li>The lines through the images, the direction they give, and the dots on the sky map.</li>
+    </ul>
+    <h3>Real</h3>
+    <ul>
+      <li>The stars: the 5080 brightest in the sky, in their true places and colours, as seen from La Palma.</li>
+      <li>The galaxy 1ES 1011+496. The MAGIC telescopes, next to the CTAO site, saw it flare up in 2014. The tour
+        aims 0.7° away from it because that is how the simulation was set up.</li>
+      <li>Speeds: "slowed down" is worked out live from the speed of light.</li>
+    </ul>
+    <h3>Drawn to explain</h3>
+    <ul>
+      <li>The particle tracks. They come from a small shower model that runs in your browser, which starts at the
+        same height as the simulated shower. It is much simpler than the full simulation, and the tracks are
+        drawn three times wider apart.</li>
+      <li>The light is far brighter than in life, and the band on the ground is about 20 times wider than the real
+        flash. The telescopes are lit so that you can see them.</li>
+      <li>The Milky Way is painted from its known position and shape. The landscape is only roughly La Palma.</li>
+      <li>On the sky map, we chose the share of gamma rays: about 1 dot in 27. In real data it is smaller, and
+        astronomers first throw away most cosmic rays. All the gamma rays were moved onto the galaxy, and each kept its
+        own error.</li>
+      <li>The full array is not built yet.</li>
+    </ul>
+    <h3>Data</h3>
+    <p>CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">Monte Carlo event lists, prod5</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, a selection, reformatted. These data are
+      preliminary and do not show the final performance of CTAO. Stars: Bright Star Catalogue, 5th edition.</p>
+    <form method="dialog"><button class="main">Back to the tour</button></form>
+  </dialog>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="data/stars.js"></script>
+  <script src="data/events.js"></script>
+  <script src="data/skymap.js"></script>
+  <script src="js/lstcam.js"></script>
+  <script src="js/common.js"></script>
+  <script src="js/parts.js"></script>
+  <script src="js/lst.js"></script>
+  <script src="js/mst.js"></script>
+  <script src="js/sst.js"></script>
+  <script src="js/magic.js"></script>
+  <script src="js/sky.js"></script>
+  <script src="js/shower.js"></script>
+  <script src="js/event.js"></script>
+  <script src="js/array-scene.js"></script>
+  <script src="js/north.js"></script>
+  <script src="js/tour.js"></script>
+</body>
+
+</html>

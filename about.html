@@ -16,11 +16,13 @@
   <nav class="topbar" aria-label="Site">
     <a class="brand" href="index.html">CTAO in 3D</a>
     <ul>
+      <li><a href="tour.html">Tour</a></li>
       <li><a href="lst.html">LST</a></li>
       <li><a href="mst.html">MST</a></li>
       <li><a href="sst.html">SST</a></li>
       <li><a href="ctao-north.html">North array</a></li>
       <li><a href="ctao-south.html">South array</a></li>
+      <li><a href="quiz.html">Game</a></li>
       <li><a href="about.html" aria-current="page">How it works</a></li>
     </ul>
   </nav>
@@ -28,6 +30,7 @@
   <div class="cols">
     <nav class="toc" aria-label="On this page">
       <a href="#imaging">The principle</a>
+      <a href="#real">What is real here?</a>
       <a href="#models">3D models</a>
       <a href="#showers">Shower model</a>
       <a href="#limits">Limits</a>
@@ -47,6 +50,35 @@
       image give the direction and energy of the gamma ray. Several telescopes seeing the same shower from
       different places give a stereoscopic view, which sharpens the reconstruction.</p>
 
+    <h2 id="real">What is real here?</h2>
+    <p>Three kinds of things appear on this site: real ones, results of the observatory's own simulations, and drawings
+      that we made to explain.</p>
+    <div class="table-wrap">
+      <table class="text">
+        <tr><th>What you see</th><th>Where it comes from</th></tr>
+        <tr><td>Stars</td><td>Real. The 5080 stars down to magnitude 6 in the Bright Star Catalogue, turned to the right
+          time of night for each target. Their size on screen shows their brightness.</td></tr>
+        <tr><td>Targets</td><td>Real sources of gamma rays at their true positions. The gamma-ray burst is made up.</td></tr>
+        <tr><td>Milky Way</td><td>Drawn. Position, width and bulge are right; the clouds are random.</td></tr>
+        <tr><td>Images in the tour, the game and on the home page</td><td>CTAO simulations (prod5): each particle, each
+          photon and the electronics, from CORSIKA and sim_telarray.</td></tr>
+        <tr><td>Images on the array pages</td><td>Our own simple model, described below. The cameras there show gamma
+          rays only.</td></tr>
+        <tr><td>Particle tracks</td><td>Our own small cascade, run in your browser, drawn three times wider than it is.
+          Above about 0.3&nbsp;TeV on the array pages, only some of the particles are drawn.</td></tr>
+        <tr><td>Blue light</td><td>The shape follows the model below. It is far brighter than in life, and the
+          moving band is much thicker than the real one, which is about a metre.</td></tr>
+        <tr><td>Speed</td><td>"Slowed down" compares the picture with the speed of light. Telescopes turn at
+          their real speed (LST) or at an estimate (MST, SST).</td></tr>
+        <tr><td>Sky map in the tour</td><td>Directions reconstructed in the CTAO simulations. We moved the gamma rays onto one
+          source, each with its own error, and chose how many there are.</td></tr>
+      </table>
+    </div>
+    <p>The gamma ray of the tour has 1.08&nbsp;TeV. The simulation behind it points at 70° altitude, due north. The galaxy
+      1ES&nbsp;1011+496 passes 0.7° from there as seen from La Palma, so we used it as the source.</p>
+    <p>The computer in the game is a random forest that sorts showers from the width, length, brightness and timing
+      of their images. It was trained on 4118 simulated showers, never on the one it judges, and gets 92% right.</p>
+
     <h2 id="models">The 3D models</h2>
     <p>Everything is drawn with <a href="https://threejs.org/">three.js</a> (r128), straight from code. There are
       no imported meshes, no textures from photos and no build step. Open the HTML file and it runs.</p>
@@ -58,9 +90,10 @@
         Davies-Cotton dish, the SST dual-mirror optics.</li>
       <li><strong>Cameras.</strong> The LST and MST cameras have 1855 pixels. Their positions come from the prod6
         camera description (<code>js/lstcam.js</code>). The SST camera has 2048 SiPM pixels.</li>
-      <li><strong>Arrays.</strong> <code>js/array.js</code> places the telescopes at their prod6 positions (CTAO-North)
-        or from the prod5 and prod6 layouts (CTAO-South), points them all at the same direction, and adds the
-        terrain, the night sky and the landmarks.</li>
+      <li><strong>Arrays.</strong> <code>js/array-scene.js</code> places the telescopes at their prod6 positions
+        (CTAO-North) or from the prod5 and prod6 layouts (CTAO-South), and adds the terrain, the night sky and the
+        landmarks. The tour uses the prod5 positions, because its images were simulated there. A few MSTs stand 10 to
+        50&nbsp;m from their prod6 places.</li>
       <li><strong>Accuracy.</strong> Dimensions and positions come from published values where they exist.
         The telescopes are drawn brighter than they would be on a
         dark night, so that you can see them. Details such as the towers, the drives or the counterweights are shaped after photos, with estimated sizes. The terrain, roads
@@ -122,8 +155,14 @@
       <li><strong>Timing.</strong> Arrival time = path length from each emission point plus the refractive delay of
         the air. Near the axis the end of the image nearest the source position arrives last. Beyond about 100 m the
         order flips. MAGIC has observed this effect. The event display slows time to about 0.12 s per nanosecond
-        inside an image, and compresses delays between telescopes to at most about 1 s.</li>
+        inside an image. Each telescope lights up when the drawn light reaches it.</li>
     </ul>
+
+    <h3>5. The drawn cascade</h3>
+    <p>The tracks come from a second, separate model (<code>js/shower.js</code>), so they match the camera images in energy
+      and direction but not particle by particle. Electrons and photons split after about 0.6 of a radiation length
+      and share their energy at random, down to 83&nbsp;MeV. Electrons are deflected by multiple scattering. The blue
+      dots are Cherenkov photons, sent out at the Cherenkov angle for the density of the air at that height.</p>
 
     <h3>What this gives</h3>
     <p>Distance from the shower axis at which a telescope still collects at least 50 photoelectrons:</p>
@@ -140,10 +179,10 @@
     <p class="muted">At high energy the real limit is often the camera field of view, not the photon count. The model
       handles this: light that lands outside the camera is lost.</p>
 
-    <h2 id="limits">What is not modelled</h2>
+    <h2 id="limits">What the array pages leave out</h2>
     <ul>
-      <li>Hadronic background showers (cosmic rays), which dominate real data.</li>
-      <li>Night-sky background noise in the pixels.</li>
+      <li>Showers from cosmic rays, which dominate real data. The game shows some, from the CTAO simulations.</li>
+      <li>Night-sky background noise in the pixels of the array pages.</li>
       <li>The angular distribution of the electrons beyond the 10 m lateral spread.</li>
       <li>The geomagnetic field.</li>
       <li>Differences in atmospheric absorption between sites.</li>
@@ -156,7 +195,16 @@
     </aside>
 
     <h2 id="sources">Sources</h2>
+    <p>This site has made use of the CTA DL1 and DL2 Event lists provided by the CTA Observatory and Consortium (version
+      prod5-DL2-release1-DL2): CTAO, CTA Consortium, M. Linhoff et al. 2022, <a
+        href="https://doi.org/10.5281/zenodo.7298569">doi:10.5281/zenodo.7298569</a>, <a
+        href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. We selected events, rounded the pixel values and
+      reordered the pixels. The data are preliminary and do not show the final performance of CTAO.</p>
     <ul>
+      <li>D. Hoffleit &amp; W. H. Warren 1991, <em>The Bright Star Catalogue</em>, 5th edition:
+        <a href="http://tdc-www.harvard.edu/catalogs/bsc5.html">tdc-www.harvard.edu</a></li>
+      <li>MAGIC Collaboration 2016, the 2014 flare of 1ES 1011+496:
+        <a href="https://arxiv.org/abs/1602.05239">arXiv:1602.05239</a></li>
       <li>M. de Naurois &amp; D. Mazin 2015, <em>Ground-based detectors in very-high-energy gamma-ray
           astronomy</em>: <a href="https://arxiv.org/abs/1511.00463">arXiv:1511.00463</a></li>
       <li>H. Völk &amp; K. Bernlöhr 2009, <em>Imaging very high energy gamma-ray telescopes</em>:

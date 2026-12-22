@@ -4,24 +4,32 @@ Browser 3D models of CTAO telescopes and of the CTAO-North (La Palma) and CTAO-S
 
 ## Pages
 
+- `tour.html`: a two-minute guided tour that follows one gamma ray from its galaxy to the sky map, with camera images from the CTAO simulations. `tour.html?kiosk` starts by itself and loops, for exhibitions.
+- `quiz.html`: "Gamma ray or cosmic ray?", a sorting game with 120 simulated showers, played against a random forest.
 - `ctao-north.html`: the CTAO-North Alpha configuration (4 LSTs + 9 MSTs) at their prod6 positions, plus MAGIC-I/II, on illustrative terrain.
 - `ctao-south.html`: the CTAO-South Alpha configuration (14 MSTs + 37 SSTs), with the 4 LSTs planned for a later phase as an optional layer and the VLT and ELT as approximate landmarks.
 - `lst.html`, `mst.html`, `sst.html`: standalone telescope models.
 - `index.html`: the home page, with the three telescopes drawn to scale.
 - `about.html`: how the 3D models are built and the physical model of the showers (a readable version of `SHOWER_MODEL.md`).
 
-On both array pages all telescopes point together. Showers are simulated, projected into every camera, and shown in an event display.
+On both array pages you choose a target or chase a gamma-ray burst, and all telescopes point together. Showers are simulated, projected into every camera, and shown in an event display.
 
 ## Code layout
 
-- `js/common.js`: geometry helpers, noise, materials, night sky, the 1855-pixel camera face and pixel colours.
+- `js/common.js`: geometry helpers, noise, materials, scene light, the 1855-pixel camera face and pixel colours.
 - `js/parts.js`: modelling kit shared by the telescope builders: struts, ball nodes, ropes, box beams, gratings, handrails, stairs, people, and `bake()`, which merges meshes to keep the draw-call count low.
 - `js/lstcam.js`: LSTCam pixel positions from the prod6 camera description, used for the LST and MST cameras.
 - `js/lst.js`, `js/mst.js`, `js/sst.js`, `js/magic.js`: one builder per telescope type.
 - `js/viewer.js`: the scene shared by the three telescope pages (ground, sky, day/dusk/night light, people for scale, controls, picking).
-- `js/array.js`: the array scene (terrain, roads, pointing, showers, event display, picking), configured per site by `ctao-north.html` and `ctao-south.html`.
-- `css/base.css`: font, colours and top bar, on every page. `css/scene.css`: the 3D pages. `css/site.css`: the home page and `about.html`.
-- `js/film.js`: the simulated camera image on the home page.
+- `js/array-scene.js`: the array scene (terrain, telescopes, roads, landmarks), shared by the array pages and the tour. `js/north.js` holds the northern site; the southern one is in `ctao-south.html`.
+- `js/array.js`: the array pages (targets, bursts, showers, event display, picking).
+- `js/sky.js`: the night sky for a latitude and a sidereal time, with the real stars.
+- `js/shower.js`: the drawn cascade (a small Monte Carlo), its Cherenkov photons and the light on the ground.
+- `js/tour.js`: the tour. Everything on screen is a function of the time, so any moment can be replayed.
+- `js/event.js`: reads the camera images in `data/`. `js/quiz.js`: the game.
+- `data/`: camera images and directions from the CTAO simulations, and the star catalogue, as scripts so that the pages work without a server. Made by `tools/make_events.py` and `tools/make_stars.py`.
+- `css/base.css`: font, colours and top bar, on every page. `css/scene.css`: the 3D pages. `css/site.css`: the home page and `about.html`. `css/tour.css`, `css/quiz.css`: the tour and the game.
+- `js/film.js`: the camera image on the home page.
 - `tools/cutouts.html`: draws the telescopes on a transparent background at one scale. The home page line-up (`img/cutout-*.webp`) comes from it.
 - `fonts/archivo.woff2`: the Archivo typeface, under the SIL Open Font License (`fonts/OFL.txt`).
 
@@ -39,8 +47,14 @@ Each model mixes published values with estimates from photos. The summaries list
 
 The terrain, roads, vegetation and landmarks are illustrative. The shower model follows published scaling laws but is a simplified, closed-form model, not a full simulation.
 
+## Data
+
+- The images and event lists in `data/events.js`, `data/quiz.js` and `data/skymap.js` come from *CTAO Monte Carlo Simulations - Eventlists on DL2 data level - prod5* by the CTA Observatory, the CTA Consortium, M. Linhoff, L. Arrabito, A. Faure, K. Kosack, G. Maier and T. Vuillaume (2022), [doi:10.5281/zenodo.7298569](https://doi.org/10.5281/zenodo.7298569), under CC BY 4.0. Changes: a selection of events, pixel values rounded, pixels renumbered; in the sky map the gamma rays are moved onto one source. The authors note that the data are preliminary and do not show the final performance of CTAO.
+- The stars in `data/stars.js` come from the [Bright Star Catalogue, 5th edition](http://tdc-www.harvard.edu/catalogs/bsc5.html) (Hoffleit & Warren 1991).
+
 ## License
 
+- The files `data/events.js`, `data/quiz.js` and `data/skymap.js` are under CC BY 4.0, like the data they come from.
 - The code (HTML, CSS and JavaScript, including the 3D models they build) is licensed under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0). See `LICENSE` and `NOTICE`.
 - The documentation (`*.md`) and the images in `img/` are licensed under the [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) license (CC BY 4.0). See `LICENSE-CC-BY-4.0`.
 

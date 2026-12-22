@@ -199,29 +199,12 @@ function addCameraFace(group, camZ, M) {
   return pixels;
 }
 
-// Twilight sky: gradient dome, stars, environment map, lights. Returns the key light.
-function addTwilightSky(scene, renderer, { domeRadius = 900, shadowExtent = 60, night = false } = {}) {
-  const SKY = night ? { top: 0x02040c, mid: 0x060c1e, horizon: 0x101a30, hemi: 0.13, key: 0.26 } : { top: 0x0f2a6b, mid: 0x4a74c4, horizon: 0xb9c9e6, hemi: 0.55, key: 1.3 };
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(domeRadius, 48, 24), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { top: { value: new THREE.Color(SKY.top) }, mid: { value: new THREE.Color(SKY.mid) }, horizon: { value: new THREE.Color(SKY.horizon) } },
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top, mid, horizon; varying vec3 vP; void main(){ float h = max(vP.y, 0.0); vec3 c = mix(horizon, mid, smoothstep(0.0, 0.25, h)); c = mix(c, top, smoothstep(0.25, 1.0, h)); if (vP.y < 0.0) c = mix(horizon, vec3(0.32,0.38,0.5) * ' + (night ? '0.12' : '1.0') + ', smoothstep(0.0,-0.2,vP.y)); gl_FragColor = vec4(c, 1.0); }',
-  }));
-  dome.frustumCulled = false;
-  scene.add(dome);
-  const n = 3000, pos = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    const u = Math.random() * Math.PI * 2, y = 0.08 + Math.random() * 0.92, r = Math.sqrt(1 - y * y);
-    pos.set([0.94 * domeRadius * r * Math.cos(u), 0.94 * domeRadius * y, 0.94 * domeRadius * r * Math.sin(u)], i * 3);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, fog: false, transparent: true, opacity: 0.85 }));
-  stars.frustumCulled = false;
-  scene.add(stars);
+// Light of the scenes: environment map, sky light and moonlight.
+// The night scenes get their sky from sky.js. Returns the key light.
+function addTwilightSky(scene, renderer, { shadowExtent = 60, night = false } = {}) {
+  const SKY = night ? { hemi: 0.13, key: 0.26 } : { hemi: 0.55, key: 1.3 };
 
-  // equirectangular gradient matching the dome, so mirrors reflect a blue twilight sky
+  // equirectangular gradient matching the sky, so mirrors reflect a blue twilight sky
   const c = document.createElement('canvas'); c.width = 512; c.height = 256;
   const ctx = c.getContext('2d'), grad = ctx.createLinearGradient(0, 0, 0, 256);
   if (night) {

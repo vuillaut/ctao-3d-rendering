@@ -30,11 +30,13 @@
     <nav class="topbar" aria-label="Site">
       <a class="brand" href="index.html">CTAO in 3D</a>
       <ul>
+        <li><a href="tour.html">Tour</a></li>
         <li><a href="lst.html">LST</a></li>
         <li><a href="mst.html">MST</a></li>
         <li><a href="sst.html">SST</a></li>
         <li><a href="ctao-north.html">North array</a></li>
         <li><a href="ctao-south.html">South array</a></li>
+        <li><a href="quiz.html">Game</a></li>
         <li><a href="about.html">How it works</a></li>
       </ul>
     </nav>
@@ -44,7 +46,8 @@
         <h1>Walk around the telescopes of CTAO</h1>
         <p>The Cherenkov Telescope Array Observatory is being built to study gamma rays, the most energetic light there
           is. Here are its three telescopes at the same scale, with a person next to the smallest. Pick one to open it
-          in 3D.</p>
+          in 3D, or watch the array at work.</p>
+        <p class="cta"><a class="btn" href="tour.html">Follow one gamma ray</a><span>two-minute tour</span></p>
       </header>
 
       <a class="pic sst" href="sst.html" tabindex="-1" aria-hidden="true">
@@ -76,18 +79,26 @@
     </main>
   </div>
 
+  <a class="feature" href="tour.html">
+    <img src="img/tour.webp" width="2000" height="1000" loading="lazy" alt="A cascade of thousands of particles, drawn as blue tracks, comes down through the night sky.">
+    <span class="wrap"><strong>Follow one gamma ray</strong>
+      <span>It left its galaxy 2.6 billion years ago. Ride along as it hits the air above La Palma, turns into a
+        cascade of particles and lights up thirteen telescopes for a few billionths of a second.</span>
+      <span class="btn">Start the tour</span></span>
+  </a>
+
   <section class="night wrap">
     <h2>At night they work together</h2>
     <p class="lead">One shower lights up a disc of ground about 240 m across, so several telescopes see it at once, each
-      from its own side. Fire a shower and watch the cameras light up.</p>
+      from its own side. Point them at a black hole, or chase a gamma-ray burst.</p>
     <div class="sites">
       <a class="site" href="ctao-north.html">
-        <img src="img/array-north.webp" width="1600" height="840" loading="lazy" alt="The CTAO-North model at night: four large telescopes and two medium ones above a sea of clouds.">
+        <img src="img/array-north.webp" width="1600" height="840" loading="lazy" alt="The CTAO-North model at night: two large telescopes under the Milky Way.">
         <h3>CTAO-North, La Palma</h3>
         <p>4 LSTs and 9 MSTs near the top of the island, next to the two MAGIC telescopes.</p>
         <span class="go">Visit the north</span></a>
       <a class="site" href="ctao-south.html">
-        <img src="img/array-south.webp" width="1600" height="840" loading="lazy" alt="The CTAO-South model at night: a small red telescope in the foreground and medium ones across the desert.">
+        <img src="img/array-south.webp" width="1600" height="840" loading="lazy" alt="The CTAO-South model at night: a small red telescope in the desert, with the Milky Way behind it.">
         <h3>CTAO-South, Atacama Desert</h3>
         <p>14 MSTs in the middle and 37 SSTs around them, spread over 1.6&nbsp;km near Paranal, Chile.</p>
         <span class="go">Visit the south</span></a>
@@ -96,8 +107,8 @@
 
   <section class="film wrap">
     <figure>
-      <canvas id="film" role="img" aria-label="Simulated camera image: a bright streak of light sweeps across a hexagonal grid of 1855 pixels."></canvas>
-      <figcaption>Simulated image in the 1855 pixels of the LST camera, slowed down about 100 million times</figcaption>
+      <canvas id="film" role="img" aria-label="Camera image: a bright streak of light sweeps across a hexagonal grid of 1855 pixels."></canvas>
+      <figcaption id="filmcap"></figcaption>
     </figure>
     <div>
       <h2>What a camera records</h2>
@@ -105,14 +116,27 @@
         gives off a flash of blue light a few nanoseconds long. That flash is what the telescopes see.</p>
       <p>The light draws a streak across the camera. Its direction tells where in the sky the gamma ray came from, and
         its brightness tells how much energy it carried.</p>
-      <div class="row"><button id="again">Show another shower</button><a href="about.html">How the models work</a></div>
+      <div class="row"><button id="again">See it from another telescope</button><a href="about.html">How the models work</a></div>
     </div>
+  </section>
+
+  <section class="game wrap">
+    <a href="quiz.html">
+      <img src="img/quiz.webp" width="1600" height="420" loading="lazy" alt="Camera images of four showers: thin streaks and patchy blobs.">
+      <h2>Gamma ray or cosmic ray?</h2>
+      <p>For each gamma ray, the telescopes catch thousands of cosmic rays. Astronomers tell them apart by the shape of
+        the image. Can you? You play against a computer that gets 92% right.</p>
+      <span class="btn">Play</span></a>
   </section>
 
   <footer class="foot">
     <div class="wrap">
       <div>
-        <p>This site is for education and demonstration. The physics of the showers and telescopes is simplified.</p>
+        <p>This site is for education and demonstration. The physics of the showers and telescopes is simplified,
+          and <a href="about.html#real">this page says where</a>.</p>
+        <p>Camera images: CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">Monte Carlo event
+          lists, prod5</a>, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, a selection,
+          reformatted. Preliminary: they do not show the final performance of CTAO.</p>
         <p>Reuse it freely, in talks, teaching and papers: the code is under
           <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0</a>, the documentation and images under
           <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. A link to this site or to the
@@ -125,7 +149,9 @@
     </div>
   </footer>
 
+  <script src="data/events.js"></script>
   <script src="js/lstcam.js"></script>
+  <script src="js/event.js"></script>
   <script src="js/film.js"></script>
 </body>
 

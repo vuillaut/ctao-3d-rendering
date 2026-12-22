@@ -1,251 +1,9 @@
-// Generic CTAO array scene: terrain, telescopes, roads, pointing, air showers, event display.
-// Needs three.js r128, OrbitControls, common.js, parts.js and the telescope builders loaded first.
+// Array pages: labels, pointing, air showers, event display, picking, on top of the scene in array-scene.js.
 // initArray(SITE) reads its controls from fixed element ids (see ctao-north.html).
-//
-// SITE = {
-//   refAlt,                         // reference altitude of the layout (m a.s.l.)
-//   layout: [{ name, kind, id, E, N, z?, context? }],  // z = elevation-axis height above refAlt
-//                                   // (null: sit on the terrain); context = shown, but not in the array
-//   terrainSamples: [[E, N, ground]],  // extra ground heights (optional)
-//   center: [E, N], residualFade: [r0, r1], innerSize, innerSeg,
-//   regional(E, N, r) -> dh,        // large-scale shape outside the measured area
-//   noise: [amp, scale, ampMid, scaleMid, ampFar, scaleFar],
-//   palette: { rock, scrub, dark }, groundTint,
-//   vegetation: { count, colors } | null, clouds: { y } | null,
-//   accessRoad: [E, N] | null, landmarks: [{ name, E, N, build(world, M) -> Object3D }],
-//   overview: { pos: [x, y, z], target: [x, y, z] }, maxDistance, fog: [near, far], shadowExtent,
-//   impactRadius (m), energy: [Emin, Emax] (TeV), startPointing: [az, el], terrainText,
-// }
-
-const AXIS_H = { LST: 16.5, MST: 10.4, SST: 3.6, MAGIC: 9.5 };
-const world = (E, N, y = 0) => new THREE.Vector3(E, y, -N); // x = East, z = South
 
 function initArray(SITE) {
   const $ = (id) => document.getElementById(id);
-
-  // ---- Renderer, scene ----
-  const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.setSize(innerWidth, innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
-  $('view').appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x101a30, SITE.fog[0], SITE.fog[1]);
-  const cam = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.3, 80000);
-  const controls = new THREE.OrbitControls(cam, renderer.domElement);
-  controls.enableDamping = true;
-  controls.maxPolarAngle = Math.PI * 0.49;
-  controls.maxDistance = SITE.maxDistance;
-  const M = makeMaterials();
-  telescopeEnvironment(renderer, M);
-  const [cE, cN] = SITE.center;
-  const key = addTwilightSky(scene, renderer, { domeRadius: 60000, shadowExtent: SITE.shadowExtent, night: true });
-  key.target.position.copy(world(cE, cN));
-  key.position.add(key.target.position);
-
-  // ---- Terrain function: plane + smooth residual through the measured ground heights ----
-  const sites = SITE.layout.map(s => Object.assign({}, s));
-  const samples = [];
-  for (const s of sites) if (s.z != null) samples.push([s.E, s.N, s.z - AXIS_H[s.kind]]);
-  for (const p of SITE.terrainSamples || []) samples.push(p);
-  const plane = (() => {
-    const S = [0, 0, 0, 0, 0, 0, 0, 0, 0], r = [0, 0, 0];
-    for (const [E, N, g] of samples) {
-      const a = [E, N, 1];
-      for (let i = 0; i < 3; i++) { r[i] += a[i] * g; for (let j = 0; j < 3; j++) S[3 * i + j] += a[i] * a[j]; }
-    }
-    const det = (m) => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]);
-    const D = det(S), out = [];
-    for (let c = 0; c < 3; c++) { const m = S.slice(); for (let i = 0; i < 3; i++) m[3 * i + c] = r[i]; out.push(det(m) / D); }
-    return out;
-  })();
-  const planeH = (E, N) => plane[0] * E + plane[1] * N + plane[2];
-  const res = samples.map(([E, N, g]) => [E, N, g - planeH(E, N)]);
-  const [na, ns, nma, nms, nfa, nfs] = SITE.noise;
-  const [f0, f1] = SITE.residualFade;
-  const flats = []; // [E, N, radius, height]
-  function terrainH(E, N, flatten = true) {
-    const r = Math.hypot(E - cE, N - cN);
-    let h = planeH(E, N);
-    if (r < f1) {
-      let ws = 0, acc = 0;
-      for (const [sE, sN, sr] of res) { const w = 1 / ((E - sE) ** 2 + (N - sN) ** 2 + 1600); ws += w; acc += w * sr; }
-      h += (acc / ws) * (1 - smoothstep(f0, f1, r));
-    }
-    h += SITE.regional(E, N, r);
-    h += fbm(E / ns, N / ns) * na + fbm(E / nms, N / nms) * nma * smoothstep(f0 * 0.5, f1, r) + fbm(E / nfs, N / nfs, 5) * nfa * smoothstep(f1, f1 * 3, r);
-    if (flatten) for (const [fe, fn, fr, fh] of flats) {
-      const t = smoothstep(fr, fr + 16, Math.hypot(E - fe, N - fn));
-      if (t < 1) h = fh + (h - fh) * t;
-    }
-    return h;
-  }
-
-  // ---- Telescopes ----
-  const builders = { LST: buildLST, MST: buildMST, SST: buildSST, MAGIC: buildMAGIC };
-  const telescopes = [];
-  for (const s of sites) {
-    const ground = s.z != null ? s.z - AXIS_H[s.kind] : terrainH(s.E, s.N, false);
-    const t = Object.assign(builders[s.kind](M), s, { ground });
-    t.root.position.copy(world(s.E, s.N, ground));
-    t.root.userData.tel = t;
-    for (const [x, z, r] of t.pads) flats.push([s.E + x, s.N - z, r, ground]);
-    scene.add(t.root);
-    telescopes.push(t);
-  }
-  const array = telescopes.filter(t => !t.context);
-
-  // ---- Terrain meshes: detailed inner square, coarse outer skirt ----
-  const P = SITE.palette;
-  const ROCK = new THREE.Color(P.rock), SCRUB = new THREE.Color(P.scrub), DARK = new THREE.Color(P.dark), tmpC = new THREE.Color();
-  function groundTexture() {
-    const c = document.createElement('canvas'); c.width = c.height = 256;
-    const g = c.getContext('2d');
-    g.fillStyle = SITE.groundTint || '#d8d2c8'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 12000; i++) {
-      const s = 150 + Math.random() * 105 | 0;
-      g.fillStyle = `rgba(${s},${s - 8},${s - 20},${0.25 + Math.random() * 0.5})`;
-      g.fillRect(Math.random() * 256, Math.random() * 256, 1 + Math.random() * 3, 1 + Math.random() * 3);
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-    tex.encoding = THREE.sRGBEncoding;
-    return tex;
-  }
-  const half = SITE.innerSize / 2;
-  function terrainMesh(size, seg, repeat, sink) {
-    const geo = new THREE.PlaneGeometry(size, size, seg, seg);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position, col = new Float32Array(pos.count * 3);
-    for (let i = 0; i < pos.count; i++) {
-      const E = pos.getX(i) + cE, N = -pos.getZ(i) + cN;
-      let h = terrainH(E, N);
-      if (sink && Math.abs(E - cE) < half - 10 && Math.abs(N - cN) < half - 10) h -= 3; // hidden under the inner mesh
-      pos.setXYZ(i, E, h, -N);
-      const n1 = fbm(E / 90, N / 90), n2 = fbm(E / 17, N / 17, 2);
-      tmpC.copy(ROCK).lerp(SCRUB, smoothstep(-0.25, 0.35, n1)).lerp(DARK, Math.max(0, n2) * 0.5);
-      col.set([tmpC.r, tmpC.g, tmpC.b], i * 3);
-    }
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.computeVertexNormals();
-    const map = groundTexture(); map.repeat.set(repeat, repeat);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 1 }));
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-  const inner = terrainMesh(SITE.innerSize, SITE.innerSeg, SITE.innerSize / 5.8, false);
-  const outer = terrainMesh(40000, 260, 2600, true);
-  scene.add(inner, outer);
-
-  if (SITE.clouds) {
-    const c = document.createElement('canvas'); c.width = c.height = 512;
-    const g = c.getContext('2d'), img = g.createImageData(512, 512);
-    for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
-      const n = (fbm(x / 64, y / 64, 5) + 1) / 2, s = 200 + 55 * n;
-      img.data.set([s, s, s + 6, 255], (y * 512 + x) * 4);
-    }
-    g.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(c);
-    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(30, 30); tex.encoding = THREE.sRGBEncoding;
-    const clouds = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xe6ecf5 }));
-    clouds.rotation.x = -Math.PI / 2; clouds.position.y = SITE.clouds.y;
-    scene.add(clouds);
-  }
-
-  // ---- Roads: minimum spanning tree between telescopes, plus an access road ----
-  const roadEdges = [];
-  {
-    const pts = sites.map(s => [s.E, s.N]);
-    const inTree = [0], rest = pts.map((_, i) => i).slice(1);
-    const dist = pts.map(a => pts.map(b => Math.hypot(a[0] - b[0], a[1] - b[1])));
-    const best = pts.map((_, i) => [dist[0][i], 0]);
-    while (rest.length) {
-      let bi = rest[0];
-      for (const i of rest) if (best[i][0] < best[bi][0]) bi = i;
-      roadEdges.push([pts[best[bi][1]], pts[bi]]);
-      inTree.push(bi); rest.splice(rest.indexOf(bi), 1);
-      for (const i of rest) if (dist[bi][i] < best[i][0]) best[i] = [dist[bi][i], bi];
-    }
-    if (SITE.accessRoad) {
-      const [aE, aN] = SITE.accessRoad;
-      const near = pts.reduce((a, b) => Math.hypot(b[0] - aE, b[1] - aN) < Math.hypot(a[0] - aE, a[1] - aN) ? b : a);
-      roadEdges.push([near, [aE, aN]]);
-    }
-    const padR = (e, n) => { const t = telescopes.find(t => t.E === e && t.N === n); return t ? t.pads[0][2] - 1 : 0; };
-    const verts = [], idx = [], W = 2.6;
-    for (const [[e0, n0], [e1, n1]] of roadEdges) {
-      const len = Math.hypot(e1 - e0, n1 - n0), ux = (e1 - e0) / len, un = (n1 - n0) / len;
-      // stop at the edge of each foundation
-      const a = padR(e0, n0), run = len - a - padR(e1, n1), steps = Math.ceil(run / 3);
-      for (let k = 0; k <= steps; k++) {
-        const E = e0 + ux * (a + run * k / steps), N = n0 + un * (a + run * k / steps);
-        for (const s of [-1, 1]) {
-          const e = E - un * W * s, n = N + ux * W * s;
-          verts.push(e, terrainH(e, n) + 0.12, -n);
-        }
-        if (k) { const b = verts.length / 3 - 4; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
-      }
-    }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-    geo.setIndex(idx); geo.computeVertexNormals();
-    const road = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: SITE.roadColor || 0xa69a86, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
-    road.receiveShadow = true;
-    scene.add(road);
-  }
-  const distToRoad = (E, N) => {
-    let best = Infinity;
-    for (const [[e0, n0], [e1, n1]] of roadEdges) {
-      const dx = e1 - e0, dn = n1 - n0, t = Math.max(0, Math.min(1, ((E - e0) * dx + (N - n0) * dn) / (dx * dx + dn * dn)));
-      best = Math.min(best, Math.hypot(E - e0 - t * dx, N - n0 - t * dn));
-    }
-    return best;
-  };
-
-  // ---- Vegetation / rocks ----
-  const vegetation = new THREE.Group();
-  if (SITE.vegetation) {
-    const V = SITE.vegetation, shrubs = [], rocks = [];
-    let tries = 0;
-    while (shrubs.length + rocks.length < V.count && tries++ < V.count * 6) {
-      const E = cE + (Math.random() * 2 - 1) * (half - 10), N = cN + (Math.random() * 2 - 1) * (half - 10);
-      if (flats.some(([fe, fn, fr]) => Math.hypot(E - fe, N - fn) < fr + 4) || distToRoad(E, N) < 5) continue;
-      if (fbm(E / 90, N / 90) < -0.15 && Math.random() < 0.7) continue;
-      (Math.random() < V.shrubFraction ? shrubs : rocks).push([E, N]);
-    }
-    const mk = (list, geo, colors, sx, sy) => {
-      const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), Math.max(1, list.length));
-      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
-      list.forEach(([E, N], i) => {
-        const k = 0.6 + Math.random() * 1.0;
-        q.setFromAxisAngle(UP, Math.random() * 6.28);
-        m.compose(world(E, N, terrainH(E, N) + sy * k * 0.35), q, v(sx * k * (0.8 + Math.random() * 0.4), sy * k, sx * k * (0.8 + Math.random() * 0.4)));
-        mesh.setMatrixAt(i, m);
-        mesh.setColorAt(i, c.set(colors[Math.random() * colors.length | 0]));
-      });
-      mesh.count = list.length;
-      mesh.castShadow = mesh.receiveShadow = true;
-      return mesh;
-    };
-    vegetation.add(mk(shrubs, new THREE.IcosahedronGeometry(1, 0), V.shrubColors, 1.3, 0.9));
-    vegetation.add(mk(rocks, new THREE.DodecahedronGeometry(1, 0), V.rockColors, 0.9, 0.6));
-    scene.add(vegetation);
-  }
-
-  // ---- Landmarks ----
-  const landmarks = [];
-  for (const L of SITE.landmarks || []) {
-    const obj = L.build(M);
-    obj.userData.landmark = true;
-    obj.position.copy(world(L.E, L.N, terrainH(L.E, L.N)));
-    scene.add(obj);
-    landmarks.push({ name: L.name, root: obj, labelHeight: L.labelHeight || 60, kind: 'context' });
-  }
+  const { renderer, scene, cam, controls, M, sky, telescopes, array, terrainH, groundY, inner, vegetation, landmarks, pose, center: [cE, cN] } = buildArray(SITE, $('view'));
 
   // ---- Labels ----
   const labelLayer = $('labels');
@@ -257,38 +15,104 @@ function initArray(SITE) {
     t.label = d;
   }
 
+  const clock = new THREE.Clock(), RAD = Math.PI / 180;
+  const pointingDir = (azDeg, elDeg) => v(Math.sin(azDeg * RAD) * Math.cos(elDeg * RAD), Math.sin(elDeg * RAD), -Math.cos(azDeg * RAD) * Math.cos(elDeg * RAD));
+
   // ---- Pointing ----
   const azIn = $('az'), elIn = $('el');
-  let [tgtAz, tgtEl] = SITE.startPointing, parked = false;
+  let tgtAz = 0, tgtEl = 60, parked = false, burst = null;
   function setTarget(a, e, park = false) {
     tgtAz = ((a % 360) + 360) % 360; tgtEl = e; parked = park;
     azIn.value = Math.round(tgtAz); elIn.value = Math.round(Math.max(0, e));
     $('azv').textContent = azIn.value;
     $('elv').textContent = Math.round(e);
   }
-  setTarget(tgtAz, tgtEl);
-  azIn.oninput = () => setTarget(+azIn.value, +elIn.value);
-  elIn.oninput = () => setTarget(+azIn.value, +elIn.value);
-  $('park').onclick = () => setTarget(0, 0, true);
-  $('zenith').onclick = () => setTarget(tgtAz, 90);
-  $('grb').onclick = () => setTarget(Math.random() * 360, 35 + Math.random() * 45);
-  for (const t of telescopes) { t.curAz = tgtAz; t.curEl = tgtEl; } // start on target so showers appear right away
+  const free = (a, e, park) => { leaveTarget(); endBurst(); setTarget(a, e, park); };
+  azIn.oninput = () => free(+azIn.value, +elIn.value);
+  elIn.oninput = () => free(+azIn.value, +elIn.value);
+  $('park').onclick = () => free(0, 0, true);
+  $('zenith').onclick = () => free(tgtAz, 90);
   const azErr = (t) => Math.abs(((tgtAz - t.curAz + 540) % 360) - 180);
+  const onTargetNow = (t) => azErr(t) < 0.3 && Math.abs((parked && t.kind === 'LST' ? -5 : tgtEl) - t.curEl) < 0.3;
   function stepPointing(dt) {
     let onTarget = 0;
     for (const t of telescopes) {
       const wantEl = parked && t.kind === 'LST' ? -5 : tgtEl; // LSTs park slightly below the horizon
       const dAz = ((tgtAz - t.curAz + 540) % 360) - 180;       // shortest way round
-      const dEl = wantEl - t.curEl, [stepAz, stepEl] = slewStep(t, t.curEl, dAz, wantEl, t.slewRate * dt);
-      if (!stepAz && !stepEl && t.posed) { if (!t.context && Math.abs(dAz) < 0.3 && Math.abs(dEl) < 0.3) onTarget++; continue; }
-      t.posed = true;
-      t.curAz += stepAz; t.curEl += stepEl;
-      t.az.rotation.y = -THREE.MathUtils.degToRad(t.curAz);
-      t.el.rotation.x = THREE.MathUtils.degToRad(t.curEl);
-      if (t.onElevation) t.onElevation();
-      if (!t.context && Math.abs(dAz) < 0.3 && Math.abs(dEl) < 0.3) onTarget++;
+      const [stepAz, stepEl] = slewStep(t, t.curEl, dAz, wantEl, t.slewRate * dt);
+      if (stepAz || stepEl) pose(t, t.curAz + stepAz, t.curEl + stepEl);
+      if (!t.context && onTargetNow(t)) onTarget++;
     }
     return onTarget;
+  }
+
+  // ---- Targets: turn the sky until the source stands well placed, then point and look at it ----
+  const skyMark = document.createElement('div'); skyMark.className = 'skymark'; skyMark.hidden = true; labelLayer.appendChild(skyMark);
+  let target = null, markDir = v(0, 1, 0), skyMove = null, camMove = null;
+  const leaveTarget = () => { target = null; skyMark.hidden = true; for (const b of $('targets').children) b.setAttribute('aria-pressed', 'false'); $('targetText').textContent = 'Pointing by hand.'; };
+  // Behind the array and a little to the side, looking the way the telescopes look
+  function viewTowards(azDeg) {
+    const D = SITE.viewDist * (innerWidth < innerHeight ? 1.35 : 1), b = (azDeg + 180 + 28) * RAD, a = azDeg * RAD;
+    const p = v(cE + Math.sin(b) * D, 0, -cN - Math.cos(b) * D); p.y = Math.max(terrainH(p.x, -p.z) + 0.04 * D, groundY(cE, cN) + 0.17 * D);
+    return { p, look: v(cE + Math.sin(a) * 0.15 * D, groundY(cE, cN) + 0.31 * D, -cN - Math.cos(a) * 0.15 * D) };
+  }
+  // Fly to a view. up: on the way, look up at that place in the sky for a moment
+  function flyTo({ p, look }, seconds, up = null) {
+    if (!seconds) { cam.position.copy(p); controls.target.copy(look); return; }
+    camMove = { t: 0, T: seconds, p0: cam.position.clone(), l0: controls.target.clone(), p1: p, l1: look, up };
+  }
+  const foldPanel = () => { if (innerWidth <= 640) $('controls').open = false; }; // on a phone the panel hides the scene
+  const upLook = new THREE.Vector3();
+  function stepCamera(dt) {
+    const m = camMove; m.t = Math.min(1, m.t + dt / m.T); const k = smoothstep(0, m.up ? 0.45 : 1, m.t);
+    cam.position.lerpVectors(m.p0, m.p1, k); cam.position.y = Math.max(cam.position.y, groundY(cam.position.x, -cam.position.z) + 3);
+    controls.target.lerpVectors(m.l0, m.l1, k);
+    if (m.up) {
+      const w = smoothstep(0.05, 0.4, m.t) * (1 - smoothstep(0.62, 1, m.t)), d = controls.target.distanceTo(cam.position);
+      upLook.subVectors(controls.target, cam.position).normalize().lerp(m.up, w).normalize().multiplyScalar(d).add(cam.position); cam.lookAt(upLook);
+    } else cam.lookAt(controls.target);
+    if (m.t >= 1) camMove = null;
+  }
+  function choose(g, first = false) {
+    endBurst();
+    target = g; g = SITE.targets.find((x) => x === g);
+    let culm = 90 - Math.abs(SITE.latitude - g.dec), L = siderealAtAltitude(SITE.latitude, g.ra, g.dec, Math.min(62, culm - 1.5), g.side || -1);
+    const from = sky.sidereal, d = ((L - from + 540) % 360) - 180;
+    sky.setTime(L); const [az, el] = sky.azAlt(g.ra, g.dec); markDir = sky.direction(g.ra, g.dec).clone();
+    if (!first) { sky.setTime(from); skyMove = { t: 0, from, d }; }
+    skyMark.textContent = g.name; skyMark.className = 'skymark'; skyMark.hidden = false;
+    [...$('targets').children].forEach((b, i) => b.setAttribute('aria-pressed', String(SITE.targets[i] === g)));
+    $('targetText').textContent = g.text;
+    setTarget(az, el);
+    if (first) for (const t of telescopes) pose(t, az, el);
+    flyTo(viewTowards(az), first ? 0 : 7, markDir);
+  }
+  for (const g of SITE.targets) { const b = document.createElement('button'); b.type = 'button'; b.textContent = g.name; b.onclick = () => { choose(g); foldPanel(); }; $('targets').appendChild(b); }
+  controls.addEventListener('start', () => { camMove = null; });
+
+  // ---- Gamma-ray burst: a random place in the sky, and a clock in real time ----
+  const fast = array.some((t) => t.kind === 'LST') ? 'LST' : array.some((t) => t.kind === 'MST') ? 'MST' : 'SST';
+  const alertBox = $('alert');
+  function endBurst() { if (!burst) return; burst = null; alertBox.hidden = true; }
+  $('grb').onclick = () => {
+    endBurst(); leaveTarget(); foldPanel();
+    const lead = array.find((t) => t.kind === fast), az = lead.curAz + (Math.random() < 0.5 ? -1 : 1) * (110 + Math.random() * 65), el = 38 + Math.random() * 30;
+    setTarget(az, el); markDir = pointingDir(az, el);
+    burst = { t0: clock.elapsedTime, done: 0, text: '' }; $('targetText').textContent = 'A gamma-ray burst, somewhere in the sky.';
+    skyMark.textContent = 'Gamma-ray burst'; skyMark.className = 'skymark burst'; skyMark.hidden = false;
+    flyTo(viewTowards(az), 7, markDir); alertBox.hidden = false;
+  };
+  function stepBurst(now) {
+    if (!burst) return;
+    const s = now - burst.t0, list = array.filter((t) => t.kind === fast), n = list.filter(onTargetNow).length;
+    if (!burst.done && n === list.length) { burst.done = s; nextShower = Math.min(nextShower, now + 0.6); }
+    const all = array.every(onTargetNow);
+    const text = burst.done
+      ? `<b>${burst.done.toFixed(1)} s</b> The ${fast}s are on it, and the first showers come in.${all || array.every((t) => t.kind === fast) ? '' : ' The others are still turning.'}`
+      : `<b>${s.toFixed(1)} s</b> Gamma-ray burst! A star collapsed, billions of light-years away, and the flash has just reached us. It fades within minutes, so the ${fast}s turn as fast as they can. ${n}/${list.length} there.`;
+    if (text !== burst.text) { alertBox.innerHTML = text; burst.text = text; }
+    skyMark.style.setProperty('--glow', burst.done ? Math.max(0.35, 1 - (s - burst.done) / 60) : 1);
+    if (burst.done && s > burst.done + 45) endBurst();
   }
 
   // ---- Air showers ----
@@ -302,7 +126,8 @@ function initArray(SITE) {
   //   arrival times include path length and the refractive delay of the air
   // Real times are ns; display times are seconds.
   const C_LIGHT = 0.2998;     // m/ns
-  const DESCENT = 0.9;        // s of shower-development animation before the light reaches the array
+  const DESCENT = 2.0;        // s of shower development on screen, before the light comes near the ground
+  const NEAR = 700;           // m: from here down the light is slowed further
   const INTRA = 0.12;         // display s per ns inside one image
   const X0 = 36.7, EC = 83e-6, X_SEA = 1030, H_ATM = 7600; // g/cm², TeV, g/cm², m (fits US Std 5-13 km)
   const H_OBS = SITE.refAlt, X_OBS = X_SEA * Math.exp(-H_OBS / H_ATM);
@@ -312,13 +137,6 @@ function initArray(SITE) {
   const TRIG_SIZE = 50, TRIG_PE = 5, TRIG_PIX = 3;   // image size and pixels needed to trigger
   for (const t of array) { t.level = new Float32Array(t.pixPts.length); t.hits = null; t.dirty = true; t.lastSize = 0; }
 
-  // Photon density (ph/m², 300-550 nm) at distance R (m) from the axis for energy E (TeV)
-  function rhoCherenkov(R, E) {
-    const Rc = 120, A = E <= 1 ? 0.3 : 0.3 / (1 + Math.log10(E)), R0 = 45 * Math.pow(E / 0.1, 0.15);
-    let f = R <= Rc ? 1 + A * Math.exp(-(((R - Rc) / 25) ** 2)) : (1 + A) * Math.exp(-(R - Rc) / R0);
-    if (E > 1) f *= 1 + 0.5 * Math.log10(E) * Math.exp(-R / 30); // deep showers fill in the core
-    return 90 * E * f;
-  }
   const greisen = (t, y) => { const s = 3 * t / (t + 2 * y); return 0.31 / Math.sqrt(y) * Math.exp(t * (1 - 1.5 * Math.log(s))); };
   const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
   const fmtE = (E) => E < 1 ? `${Number((E * 1000).toPrecision(2))} GeV` : `${E < 10 ? E.toFixed(1) : E.toFixed(0)} TeV`;
@@ -329,49 +147,9 @@ function initArray(SITE) {
     return Math.pow(Math.pow(Emin, a) + u * (Math.pow(Emax, a) - Math.pow(Emin, a)), 1 / a);
   }
 
-  const axisLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([v(0, 0, 0), v(0, 1, 0)]),
-    new THREE.LineBasicMaterial({ color: 0x4d8cff, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const frontGlow = new THREE.Mesh(new THREE.SphereGeometry(18, 16, 12),
-    new THREE.MeshBasicMaterial({ color: 0x7fb0ff, transparent: true, opacity: 0, fog: false, blending: THREE.AdditiveBlending, depthWrite: false }));
-  // light pool: a grid draped on the terrain, textured with the radial photon density of each shower
-  const poolCanvas = document.createElement('canvas'); poolCanvas.width = poolCanvas.height = 256;
-  const poolTex = new THREE.CanvasTexture(poolCanvas);
-  const pool = new THREE.Mesh(new THREE.BufferGeometry(),
-    new THREE.MeshBasicMaterial({ map: poolTex, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-  pool.frustumCulled = false;
-  scene.add(axisLine, frontGlow, pool);
-  function drawPool(I, E) {
-    // radius where the density drops to 3 % of its value at the ring
-    const ref = rhoCherenkov(120, E);
-    let Rv = 150;
-    while (Rv < 1500 && rhoCherenkov(Rv, E) > 0.03 * ref) Rv += 10;
-    let peak = 0;
-    for (let R = 0; R <= Rv; R += 5) peak = Math.max(peak, rhoCherenkov(R, E));
-    const g = poolCanvas.getContext('2d'), img = g.createImageData(256, 256);
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const r = Math.hypot(x - 127.5, y - 127.5) / 128;
-      const a = r >= 1 ? 0 : Math.sqrt(rhoCherenkov(r * Rv, E) / peak) * (1 - smoothstep(0.85, 1, r));
-      img.data.set([50, 110, 255, 255 * a], (y * 256 + x) * 4);
-    }
-    g.putImageData(img, 0, 0);
-    poolTex.needsUpdate = true;
-    const geo = new THREE.PlaneGeometry(2 * Rv, 2 * Rv, 80, 80);
-    geo.rotateX(-Math.PI / 2);
-    const pos = geo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i) + I.x, z = pos.getZ(i) + I.z;
-      pos.setXYZ(i, x, terrainH(x, -z) + 0.8, z);
-    }
-    pool.geometry.dispose();
-    pool.geometry = geo;
-    return Rv;
-  }
-
-  let shower = null, eventCount = 0;
-  const pointingDir = (azDeg, elDeg) => {
-    const a = THREE.MathUtils.degToRad(azDeg), e = THREE.MathUtils.degToRad(elDeg);
-    return v(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
-  };
+  const view = makeShowerView(scene), pool = makeLightPool(scene, groundY);
+  pool.U.band.value = SITE.viewDist * 0.13; pool.U.trace.value = 0.3;
+  let shower = null, eventCount = 0, nextShower = 1.2;
   function simulateShower(E) {
     const s = pointingDir(tgtAz, tgtEl), sinEl = Math.max(0.15, s.y);
     const Rimp = SITE.impactRadius + 150 * Math.max(0, Math.log10(E));   // brighter showers trigger from further out
@@ -439,43 +217,46 @@ function initArray(SITE) {
   }
   function showShower(now, forcedE) {
     // most showers land where few telescopes see them; redraw the impact until at least two do
-    const E = forcedE || sampleEnergy();
+    const E = forcedE || (burst ? 0.03 * Math.pow(10, Math.random() * 1.2) : sampleEnergy());
     let r = simulateShower(E);
     for (let k = 0; k < 12 && r.trig.length < 2; k++) r = simulateShower(E);
     const { tels, I, s, IE, IN, hMax, trig } = r;
-    const t0 = trig.length ? Math.min(...trig.map(x => x.tmin)) : 0;
-    const span = trig.length ? Math.max(...trig.map(x => x.tmin)) - t0 : 0;
-    const G = Math.min(0.004, 1.0 / Math.max(span, 1)); // display s per ns between telescopes
+    // the drawing: a cascade of particle tracks along the same axis
+    const sh = simulateTracks({ E, s, I, siteAlt: SITE.refAlt + I.y, seed: 1 + Math.floor(Math.random() * 1e9), maxTracks: 9000, photons: 5000, spread: 3, groundY: (x, z) => groundY(x, -z) });
+    eventCount++;
+    view.load(sh); pool.load({ I, s, d0: sh.d0, E });
+    const Rv = pool.U.R.value, start = Math.min(sh.d0 - NEAR, Math.max(0, sh.d0 - 24000)), end = Math.max(...tels.map((x) => x.at = arrivalAt(x.t.root.position, I, s, sh.d0))) + 60;
+    const speed = (end - sh.d0 + NEAR) / 3.6; // m per second of display, near the ground
+    shower = { start: now, d0: sh.d0, from: start, near: sh.d0 - NEAR, speed, told: false, low: now + DESCENT + (Math.min(...tels.map((x) => x.at)) - sh.d0 + NEAR) / speed };
     for (const x of tels) {
       x.t.lastSize = x.triggered ? x.size : 0;
       // pixel brightness on a log scale: ~5 p.e. faint blue, ~300 p.e. saturated yellow
-      x.t.hits = x.triggered ? { start: now + DESCENT + (x.tmin - t0) * G, list: x.hits.map(([i, pe, tns]) => [i, Math.log10(1 + pe) / 2.5, Math.min(1.0, (tns - x.tmin) * INTRA)]) } : null;
-      x.t.label.classList.toggle('hit', x.triggered);
+      x.t.hits = x.triggered ? { start: now + DESCENT + (x.at - sh.d0 + NEAR) / speed, list: x.hits.map(([i, pe, tns]) => [i, Math.log10(1 + pe) / 2.5, Math.min(1.0, (tns - x.tmin) * INTRA)]) } : null;
+      x.t.label.classList.remove('hit');
       x.t.dirty = true;
     }
-    axisLine.geometry.setFromPoints([I, I.clone().addScaledVector(s, 15000)]);
-    const Rv = drawPool(I, E);
-    const bright = Math.min(1, 0.3 + 0.17 * Math.log10(E / 0.01));        // brighter showers, brighter pool
-    frontGlow.scale.setScalar(0.5 + 0.35 * Math.log10(E / 0.01));
-    eventCount++;
-    shower = { start: now, I, s, bright };
+    const bright = Math.min(1, 0.45 + 0.14 * Math.log10(E / 0.01));        // brighter showers, brighter light
+    pool.U.gain.value = bright; pool.F.gain.value = 0.55 * bright; view.U.blue.value = 1.1 * bright;
     const best = trig.reduce((a, b) => (b.size > (a ? a.size : 0) ? b : a), null);
     const byKind = ['LST', 'MST', 'SST'].map(k => [k, trig.filter(x => x.t.kind === k).length, array.filter(t => t.kind === k).length]).filter(([, , n]) => n);
-    $('evcap').innerHTML = `Event ${eventCount}: <b>${fmtE(E)}</b> · shower max ≈ ${(hMax / 1000).toFixed(1)} km a.s.l. · light pool ≈ ${Math.round(Rv / 10) * 10} m<br>` +
-      `impact E ${IE.toFixed(0)} m, N ${IN.toFixed(0)} m · <b>${trig.length}/${array.length}</b> triggered (` +
-      byKind.map(([k, c, n]) => `${c}/${n} ${k}`).join(', ') + ')' +
-      (best ? ` · brightest image ${Math.round(best.size).toLocaleString('en')} p.e. (${best.t.name})` : '');
+    shower.caption = `<b>${fmtE(E)}</b> gamma ray, seen by <b>${trig.length} of ${array.length}</b> telescopes (` + byKind.map(([k, c, n]) => `${c}/${n} ${k}`).join(', ') + ')<br>' +
+      `Cascade brightest ${(hMax / 1000).toFixed(1)} km above the sea, light ${Math.round(2 * Rv / 50) * 50} m across` + (best ? `, best image ${Math.round(best.size).toLocaleString('en')} photoelectrons in ${best.t.name}` : '') + '.';
   }
+  const badge = $('badge'), round2 = (x) => { x = +x.toPrecision(2); return x >= 1e6 ? `${x / 1e6} million` : x.toLocaleString('en'); };
   function updateShowerVisuals(now) {
-    if (!shower) return;
-    const age = now - shower.start;
-    frontGlow.position.copy(shower.I).addScaledVector(shower.s, 15000 * (1 - Math.min(1, age / DESCENT)));
-    frontGlow.material.opacity = age < DESCENT ? 0.9 * shower.bright : 0;
-    axisLine.material.opacity = Math.max(0, 0.7 * shower.bright * Math.min(1, age * 3) * (1 - smoothstep(DESCENT + 0.6, DESCENT + 1.8, age)));
-    const pa = age - DESCENT;
-    pool.material.opacity = pa < 0 ? 0 : shower.bright * Math.min(1, pa / 0.08) * Math.exp(-pa / 0.7);
+    const age = shower ? now - shower.start : 99;
+    if (age > DESCENT + 4.6) { if (view.lines.visible) { view.show(false); pool.show(false); badge.textContent = ''; } return; }
+    // the front speeds along at first, then slows down for the last kilometre
+    const u = Math.min(1, age / DESCENT), run = shower.near - shower.from, h = u * u * (3 - 2 * u);
+    const F = age < DESCENT ? shower.from + run * h + DESCENT * (u * (1 - u) ** 2 * 1.8 * run / DESCENT - u * u * (1 - u) * shower.speed) : shower.near + (age - DESCENT) * shower.speed;
+    view.show(true); pool.show(true, F < shower.d0 + 400); pool.move(F);
+    view.U.front.value = F; view.U.tail.value = 1200; view.U.trace.value = 0.22 * (1 - smoothstep(DESCENT, DESCENT + 1.2, age)); view.U.gain.value = 0.85 * (1 - smoothstep(DESCENT + 0.8, DESCENT + 2.6, age));
+    if (!shower.told && now > shower.low) { shower.told = true; $('evcap').innerHTML = shower.caption; }
+    const phase = age < DESCENT ? 1 : 2; // the light covers 300 000 km in a real second
+    if (phase !== shower.phase) { shower.phase = phase; badge.textContent = `Slowed down ${round2(2.998e8 / (phase === 1 ? run / DESCENT : shower.speed))} times`; }
   }
-  const tmp = new THREE.Color();
+  const tmp = new THREE.Color(), pixCol = (L) => { const [r, g, b] = imageColour(L); return tmp.setRGB(r / 255, g / 255, b / 255).convertSRGBToLinear(); };
+  for (const t of array) t.pixels.material.toneMapped = false;
   function paintCameras(now) {
     for (const t of array) {
       if (!t.hits && !t.dirty) continue;
@@ -484,14 +265,16 @@ function initArray(SITE) {
       if (t.hits) {
         for (const [i, val, dt] of t.hits.list) {
           const tau = now - t.hits.start - dt;
+          if (tau >= 0 && !t.hits.seen) { t.hits.seen = true; t.label.classList.add('hit'); }
           if (tau < 0) { active = true; continue; }
-          const p = tau < 0.04 ? tau / 0.04 : Math.exp(-(tau - 0.04) / 0.3);
+          const p = tau < 0.04 ? tau / 0.04 : Math.exp(-Math.max(0, tau - 2.2) / 0.4);
           if (p > 0.01) active = true;
           t.level[i] = val * p;
         }
-        if (!active) { t.hits = null; t.label.classList.remove('hit'); }
+        if (!active) { t.hits = null; }
+        if (!t.hits) t.label.classList.remove('hit');
       }
-      for (let i = 0; i < t.level.length; i++) t.pixels.setColorAt(i, pixelColor(t.level[i] + 0.04 * Math.random(), tmp));
+      for (let i = 0; i < t.level.length; i++) t.pixels.setColorAt(i, pixCol(t.level[i] + 0.16 * Math.random()));
       t.pixels.instanceColor.needsUpdate = true;
       t.dirty = !!t.hits;
     }
@@ -523,7 +306,7 @@ function initArray(SITE) {
     g.textAlign = 'center';
     for (const c of CELLS) {
       const k = c.r / c.t.camR, px = Math.max(1.2, c.t.pixPitch * k * 0.95);
-      g.fillStyle = pixelStyle(0);
+      g.fillStyle = `rgb(${imageColour(0)})`;
       for (const [x, y] of c.t.pixPts) g.fillRect(c.cx + x * k - px / 2, c.cy - y * k - px / 2, px, px);
       g.font = `600 ${c.size > 100 ? 18 : 13}px system-ui, sans-serif`;
       g.fillStyle = { LST: '#ffd27a', MST: '#8fd3ff', SST: '#b8f0a0' }[c.t.kind];
@@ -538,7 +321,7 @@ function initArray(SITE) {
       for (let i = 0; i < L.length; i++) {
         if (L[i] < 0.05) continue;
         const [x, y] = c.t.pixPts[i];
-        ev.fillStyle = pixelStyle(L[i]);
+        ev.fillStyle = `rgb(${imageColour(L[i])})`;
         ev.fillRect(c.cx + x * k - px / 2, c.cy - y * k - px / 2, px, px);
       }
     }
@@ -547,16 +330,16 @@ function initArray(SITE) {
   // ---- Fly-to, picking ----
   const flyto = $('flyto');
   for (const t of telescopes) { const o = document.createElement('option'); o.value = t.name; o.textContent = t.name + (t.context ? ` (${t.contextNote || 'not in the array'})` : ''); flyto.appendChild(o); }
-  function overview() { cam.position.set(...SITE.overview.pos); controls.target.set(...SITE.overview.target); }
-  overview();
+  controls.maxPolarAngle = Math.PI * 0.62; cam.fov = 52; cam.updateProjectionMatrix();
+  function overview() { flyTo(viewTowards(tgtAz), 1.5); }
+  choose(SITE.targets[0], true);
   flyto.onchange = () => {
     const t = telescopes.find(x => x.name === flyto.value);
     if (!t) return overview();
     const p = t.root.position, out = v(p.x - cE, 0, p.z + cN).normalize();
     if (out.lengthSq() < 0.1) out.set(1, 0, 1).normalize();
     const dist = { LST: 75, MST: 45, SST: 18, MAGIC: 60 }[t.kind];
-    controls.target.set(p.x, p.y + t.pivotH, p.z);
-    cam.position.set(p.x + out.x * dist, p.y + dist * 0.45, p.z + out.z * dist);
+    flyTo({ p: v(p.x + out.x * dist, p.y + dist * 0.45, p.z + out.z * dist), look: v(p.x, p.y + t.pivotH, p.z) }, 1.8);
   };
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   let downAt = null;
@@ -568,6 +351,7 @@ function initArray(SITE) {
     const targets = telescopes.filter(t => t.root.visible).map(t => t.root).concat([inner]);
     const hit = ray.intersectObjects(targets, true)[0];
     if (!hit) return;
+    $('info').classList.remove('idle');
     let o = hit.object, part = null, tel = null;
     for (; o; o = o.parent) { if (!part && o.userData.info) part = o.userData.info; if (o.userData.tel) { tel = o.userData.tel; break; } }
     if (tel) {
@@ -584,17 +368,20 @@ function initArray(SITE) {
   });
 
   // ---- Loop ----
-  const clock = new THREE.Clock(), status = $('status'), projV = new THREE.Vector3();
-  let nextShower = 1.0, evFrame = 0, forcedE = null;
-  if ($('fireLow')) $('fireLow').onclick = () => { forcedE = 0.05; nextShower = 0; };
-  if ($('fireHigh')) $('fireHigh').onclick = () => { forcedE = 30; nextShower = 0; };
+  const status = $('status'), projV = new THREE.Vector3();
+  let evFrame = 0, forcedE = null;
+  if ($('fireLow')) $('fireLow').onclick = () => { forcedE = 0.05; nextShower = 0; foldPanel(); };
+  if ($('fireHigh')) $('fireHigh').onclick = () => { forcedE = 30; nextShower = 0; foldPanel(); };
   const kinds = ['LST', 'MST', 'SST'].filter(k => array.some(t => t.kind === k));
   function tick() {
     const dt = Math.min(clock.getDelta(), 0.1), now = clock.elapsedTime;
     const onTarget = stepPointing(dt);
-    const tracking = onTarget === array.length && !parked;
+    const tracking = !parked && (onTarget === array.length || !!(burst && burst.done));
+    stepBurst(now);
+    if (skyMove) { skyMove.t = Math.min(1, skyMove.t + dt / 2.5); sky.setTime(skyMove.from + skyMove.d * smoothstep(0, 1, skyMove.t)); if (skyMove.t === 1) skyMove = null; }
+    if (camMove) stepCamera(dt); else controls.update();
     status.innerHTML = parked ? (onTarget === array.length ? '<b>Parked</b>' : `<b>Parking</b> · ${onTarget}/${array.length} in position`)
-      : tracking ? `<b>Tracking</b> az ${tgtAz.toFixed(0)}°, el ${tgtEl.toFixed(0)}°`
+      : onTarget === array.length ? `<b>Tracking</b>${target ? ' ' + target.name : ''} · azimuth ${tgtAz.toFixed(0)}°, elevation ${tgtEl.toFixed(0)}°`
       : '<b>Slewing</b> · ' + kinds.map(k => {
         const l = array.filter(t => t.kind === k);
         return `${k}s ${l.filter(t => azErr(t) < 0.3 && Math.abs(tgtEl - t.curEl) < 0.3).length}/${l.length}`;
@@ -602,7 +389,7 @@ function initArray(SITE) {
     if ($('tShowers').checked && tracking && now > nextShower) {
       showShower(now, forcedE);
       forcedE = null;
-      nextShower = now + 3.2 + Math.random() * 1.5;
+      nextShower = now + DESCENT + 5.2 + Math.random() * 1.2;
     }
     updateShowerVisuals(now);
     paintCameras(now);
@@ -617,17 +404,17 @@ function initArray(SITE) {
       t.label.style.display = vis ? 'block' : 'none';
       if (vis) { t.label.style.left = ((projV.x + 1) / 2 * innerWidth) + 'px'; t.label.style.top = ((1 - projV.y) / 2 * innerHeight) + 'px'; }
     }
-    controls.update();
+    const floor = groundY(cam.position.x, -cam.position.z) + 2; if (cam.position.y < floor) cam.position.y = floor;
+    sky.update(cam, now);
+    if (!skyMark.hidden) {
+      projV.copy(target && skyMove ? sky.direction(target.ra, target.dec) : markDir).multiplyScalar(4e4).add(cam.position).project(cam);
+      const vis = projV.z < 1 && Math.abs(projV.x) < 1.05 && Math.abs(projV.y) < 1.05; skyMark.style.visibility = vis ? 'visible' : 'hidden';
+      if (vis) skyMark.style.transform = `translate(${(projV.x + 1) / 2 * innerWidth}px, ${(1 - projV.y) / 2 * innerHeight}px)`;
+    }
     renderer.render(scene, cam);
     requestAnimationFrame(tick);
   }
   tick();
 
-  addEventListener('resize', () => {
-    cam.aspect = innerWidth / innerHeight;
-    cam.updateProjectionMatrix();
-    renderer.setSize(innerWidth, innerHeight);
-  });
-
-  return { scene, cam, controls, telescopes, array, vegetation, terrainH, M, flyto };
+  return { renderer, scene, cam, controls, telescopes, array, vegetation, terrainH, M, flyto };
 }

@@ -29,11 +29,13 @@
   <nav class="topbar" aria-label="Site">
     <a class="brand" href="index.html">CTAO in 3D</a>
     <ul>
+      <li><a href="tour.html">Tour</a></li>
       <li><a href="lst.html">LST</a></li>
       <li><a href="mst.html">MST</a></li>
       <li><a href="sst.html">SST</a></li>
       <li><a href="ctao-north.html" aria-current="page">North array</a></li>
       <li><a href="ctao-south.html">South array</a></li>
+      <li><a href="quiz.html">Game</a></li>
       <li><a href="about.html">How it works</a></li>
     </ul>
   </nav>
@@ -43,44 +45,52 @@
   <details id="controls" class="panel" open>
     <summary><h1>CTAO-North<span class="place">, La Palma</span></h1></summary>
     <div class="body">
-      <div class="sub">4 LSTs + 9 MSTs at La Palma</div>
-      <label>Fly to <select id="flyto">
-        <option value="">Overview</option>
-      </select></label>
+      <div class="sub">4 large and 9 medium telescopes, 2200 m up</div>
+      <h2>Point at</h2>
+      <div id="targets" class="targets"></div>
+      <p id="targetText"></p>
+      <button id="grb" class="alarm">Catch a gamma-ray burst</button>
       <div class="group">
+        <div class="row"><button id="fireLow">Weak shower, 50 GeV</button><button id="fireHigh">Strong shower, 30 TeV</button></div>
+        <label>Fly to <select id="flyto">
+          <option value="">The whole array</option>
+        </select></label>
+      </div>
+      <details class="expert">
+        <summary>More controls</summary>
         <label class="slide">Azimuth: <span id="azv">180</span>°
-      <input id="az" type="range" min="0" max="360" step="1" value="180"></label>
+          <input id="az" type="range" min="0" max="360" step="1" value="180"></label>
         <label class="slide">Elevation: <span id="elv">60</span>°
-      <input id="el" type="range" min="0" max="90" step="1" value="60"></label>
-        <div class="row"><button id="park">Park</button><button id="zenith">Zenith</button><button id="grb">GRB alert</button></div>
-      </div>
-      <div class="group">
-        <div class="row"><button id="fireLow">Fire a 50 GeV shower</button><button id="fireHigh">Fire a 30 TeV shower</button></div>
+          <input id="el" type="range" min="0" max="90" step="1" value="60"></label>
+        <div class="row"><button id="park">Park</button><button id="zenith">Zenith</button></div>
         <label>Shower energies <select id="spectrum">
-        <option value="flat">Spread evenly (showcase)</option>
-        <option value="crab">Realistic: Crab-like spectrum, E⁻²·⁵</option>
-      </select></label>
-      </div>
-      <div class="group">
-        <label class="check"><input type="checkbox" id="tShowers" checked> Air showers</label>
-        <label class="check"><input type="checkbox" id="tLabels" checked> Labels</label>
-        <label class="check"><input type="checkbox" id="tMagic" checked> MAGIC (not CTAO)</label>
-        <label class="check"><input type="checkbox" id="tVeg" checked> Vegetation</label>
-      </div>
+          <option value="flat">Spread evenly (showcase)</option>
+          <option value="crab">Realistic: Crab-like spectrum, E⁻²·⁵</option>
+        </select></label>
+        <div class="group">
+          <label class="check"><input type="checkbox" id="tShowers" checked> Air showers</label>
+          <label class="check"><input type="checkbox" id="tLabels" checked> Labels</label>
+          <label class="check"><input type="checkbox" id="tMagic" checked> MAGIC (not CTAO)</label>
+          <label class="check"><input type="checkbox" id="tVeg" checked> Vegetation</label>
+        </div>
+      </details>
       <div id="status" role="status"></div>
     </div>
   </details>
+  <div id="alert" role="status" hidden></div>
+  <div id="badge"></div>
 
   <details id="events" class="panel" open>
     <summary><h2>What the cameras see</h2></summary>
     <div class="body">
       <canvas id="evcanvas" width="680" height="500"></canvas>
       <div id="evcap">Showers start once all telescopes are on target.</div>
+      <a class="real" href="about.html#real">What is real here?</a>
     </div>
   </details>
   <script>if (innerWidth <= 640) document.querySelectorAll("details.panel").forEach(d => { d.open = false; });</script>
 
-  <div id="info" class="panel">
+  <div id="info" class="panel idle">
     <h2 id="infoTitle">Click a telescope</h2>
     <div class="meta" id="infoMeta"></div>
     <p id="infoText">Drag to orbit, scroll to zoom, right-drag to pan. Telescope positions follow the simulated
@@ -96,50 +106,15 @@
   <script src="js/mst.js"></script>
   <script src="js/sst.js"></script>
   <script src="js/magic.js"></script>
+  <script src="data/stars.js"></script>
+  <script src="js/sky.js"></script>
+  <script src="js/shower.js"></script>
+  <script src="js/event.js"></script>
+  <script src="js/array-scene.js"></script>
+  <script src="js/north.js"></script>
   <script src="js/array.js"></script>
   <script>
-    // Layout: prod6 La Palma positions (Easting = -y, Northing = x), z above 2156 m. See CTAO_North_summary.md.
-    const MAGIC_NOTE = { context: true, contextNote: 'MAGIC, not CTAO' };
-    const app = initArray({
-      refAlt: 2156,
-      layout: [
-        { name: 'LSTN-01', kind: 'LST', id: 1, E: 52.35, N: -70.91, z: 45.0 },
-        { name: 'LSTN-02', kind: 'LST', id: 2, E: -65.92, N: -35.28, z: 32.5 },
-        { name: 'LSTN-03', kind: 'LST', id: 3, E: -50.21, N: 75.31, z: 28.2 },
-        { name: 'LSTN-04', kind: 'LST', id: 4, E: 63.78, N: 30.88, z: 32.8 },
-        { name: 'MSTN-01', kind: 'MST', id: 5, E: -5.43, N: -211.62, z: 48.5 },
-        { name: 'MSTN-02', kind: 'MST', id: 6, E: -168.86, N: -153.29, z: 28.7 },
-        { name: 'MSTN-03', kind: 'MST', id: 7, E: -208.54, N: 26.86, z: 11.4 },
-        { name: 'MSTN-04', kind: 'MST', id: 8, E: -72.85, N: 175.66, z: 9.5 },
-        { name: 'MSTN-05', kind: 'MST', id: 9, E: 194.84, N: 131.67, z: 31.0 },
-        { name: 'MSTN-06', kind: 'MST', id: 10, E: 194.98, N: -83.94, z: 45.0 },
-        { name: 'MSTN-07', kind: 'MST', id: 11, E: 167.68, N: -215.81, z: 65.0 },
-        { name: 'MSTN-10', kind: 'MST', id: 14, E: 352.85, N: 20.20, z: 62.0 },
-        { name: 'MSTN-15', kind: 'MST', id: 19, E: 0.71, N: 4.64, z: 29.5 },
-        Object.assign({ name: 'MAGIC-I', kind: 'MAGIC', id: 31, E: 192.01, N: -23.51, z: 43.25 }, MAGIC_NOTE),
-        Object.assign({ name: 'MAGIC-II', kind: 'MAGIC', id: 32, E: 144.07, N: -94.03, z: 44.4 }, MAGIC_NOTE),
-      ],
-      center: [40, -10],
-      residualFade: [450, 900],
-      innerSize: 1500, innerSeg: 375,
-      regional(E, N) {
-        let h = 0;
-        const along = (N - E) * 0.7071;                     // + towards the north-west, down to the sea
-        if (along > 450) h -= 0.32 * (along - 450) + 0.00008 * (along - 450) ** 2;
-        h += 230 * smoothstep(-450, -1500, along);          // rising towards the caldera rim (illustrative)
-        h -= 1400 * smoothstep(-2100, -2700, along);        // and the caldera beyond it
-        return h;
-      },
-      noise: [1.2, 60, 12, 350, 90, 1500],
-      palette: { rock: 0x8a6f50, scrub: 0x5f6638, dark: 0x4a3e34 },
-      vegetation: { count: 8000, shrubFraction: 0.82, shrubColors: [0x2f3818, 0x3a421c, 0x454a20, 0x4f4c26, 0x283014], rockColors: [0x6b5c4e, 0x7d6d5c, 0x56493e] },
-      clouds: { y: -950 },
-      accessRoad: [760, 60],
-      overview: { pos: [330, 140, 400], target: [20, 25, 0] },
-      maxDistance: 6000, fog: [2500, 26000], shadowExtent: 480,
-      impactRadius: 350, energy: [0.015, 100], startPointing: [180, 60],
-      terrainText: 'Illustrative terrain: interpolated through the telescope ground heights, with a slope down towards the sea to the north-west and the caldera rim to the south-east.',
-    });
+    const app = initArray(NORTH);
     document.getElementById('tMagic').onchange = e => app.telescopes.filter(t => t.kind === 'MAGIC').forEach(t => { t.root.visible = e.target.checked; });
     document.getElementById('tVeg').onchange = e => { app.vegetation.visible = e.target.checked; };
   </script>
