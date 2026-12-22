@@ -1,5 +1,5 @@
-// Night sky with the real stars (data/stars.js) and an illustrative Milky Way, for a latitude and a sidereal time.
-// Needs three.js and data/stars.js. World axes as in the array scenes: x = east, y = up, z = south.
+// Night sky with the real stars (data/stars.js) and the real Milky Way (data/milkyway.js), for a latitude and a sidereal time.
+// Needs three.js and the two data files. World axes as in the array scenes: x = east, y = up, z = south.
 
 function decode16(b64, signed = true) {
   const s = atob(b64), u = new Uint8Array(s.length);
@@ -28,27 +28,22 @@ function makeNightSky(scene, latitude) {
   const R = 58000, toWorld = new THREE.Matrix4(), toEq3 = new THREE.Matrix3();
   // equatorial (J2000) to galactic
   const GAL = new THREE.Matrix3().set(-0.0548756, -0.8734371, -0.4838350, 0.4941094, -0.4448296, 0.7469822, -0.8676661, -0.1980764, 0.4559838);
-  const domeU = { toGal: { value: new THREE.Matrix3() }, milky: { value: 1 }, glow: { value: 1 }, high: { value: 0 } };
+  const domeU = { toGal: { value: new THREE.Matrix3() }, milky: { value: 0 }, map: { value: null }, glow: { value: 1 }, high: { value: 0 } };
+  domeU.map.value = new THREE.TextureLoader().load(MILKY_WAY.map, () => { domeU.milky.value = 1; });
+  Object.assign(domeU.map.value, { wrapS: THREE.RepeatWrapping, minFilter: THREE.LinearFilter, generateMipmaps: false });
   const dome = new THREE.Mesh(new THREE.SphereGeometry(60000, 64, 40), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: domeU,
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `
-      uniform mat3 toGal; uniform float milky, glow, high; varying vec3 vP;
-      float h3(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-      float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-        return mix(mix(mix(h3(i), h3(i+vec3(1,0,0)), f.x), mix(h3(i+vec3(0,1,0)), h3(i+vec3(1,1,0)), f.x), f.y),
-                   mix(mix(h3(i+vec3(0,0,1)), h3(i+vec3(1,0,1)), f.x), mix(h3(i+vec3(0,1,1)), h3(i+vec3(1,1,1)), f.x), f.y), f.z); }
-      float fb(vec3 p){ float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * n3(p); p = p * 2.07 + 11.0; a *= 0.5; } return s; }
+      uniform mat3 toGal; uniform sampler2D map; uniform float milky, glow, high; varying vec3 vP;
       void main(){
         vec3 d = normalize(vP); float dip = sqrt(high / 3186.0), up = max(d.y + dip, 0.0);   // high: km above the ground, the horizon drops
         vec3 col = mix(vec3(0.0052, 0.0104, 0.0300), vec3(0.0010, 0.0020, 0.0072), pow(smoothstep(0.0, 0.75, up), 0.6)) * glow;
         vec3 g = toGal * d; // x towards the Galactic Centre, z towards the north galactic pole
-        float lat = asin(clamp(g.z, -1.0, 1.0)), toCentre = 0.5 + 0.5 * g.x / max(1e-4, length(g.xy)), bulge = exp(-2.2 * (1.0 - g.x)) ;
-        float w = mix(0.10, 0.15, toCentre) + 0.12 * bulge, clump = fb(g * 9.0);
-        float band = exp(-pow(abs(lat) / w, 1.5)) * (0.25 + 0.75 * toCentre + 1.1 * bulge) * smoothstep(0.18, 0.75, clump + 0.12);
-        float rift = smoothstep(0.42, 0.68, fb(g * vec3(6.0, 6.0, 13.0) + 4.0)) * exp(-pow((lat - 0.02) / 0.075, 2.0)) * toCentre;
-        band *= 1.0 - 0.85 * rift;
-        col += milky * band * mix(vec3(0.046, 0.058, 0.090), vec3(0.086, 0.073, 0.068), bulge) * smoothstep(0.0, 0.25, up);
+        float b = degrees(asin(clamp(g.z, -1.0, 1.0))), l = atan(g.y, g.x);
+        vec3 m = texture2D(map, vec2(0.5 - l / 6.2831853, (b - float(${MILKY_WAY.b0})) / (float(${MILKY_WAY.b1}) - float(${MILKY_WAY.b0})))).rgb; m *= m;   // the map holds square roots
+        m = max(m - 0.006, 0.0) * smoothstep(float(${MILKY_WAY.b0}), float(${MILKY_WAY.b0}) + 6.0, b) * (1.0 - smoothstep(float(${MILKY_WAY.b1}) - 14.0, float(${MILKY_WAY.b1}), b));
+        col += milky * 0.30 * m * smoothstep(0.0, 0.25, up);                                    // brighter than the eye sees it, as in a photo
         if (d.y + dip < 0.0) col = mix(vec3(0.0052, 0.0104, 0.0300), vec3(0.003, 0.0045, 0.008), smoothstep(0.0, -0.15, d.y + dip)) * glow;
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
