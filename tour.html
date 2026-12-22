@@ -40,6 +40,7 @@
   </nav>
 
   <div id="ring"><span><b>1ES 1011+496</b>too faint for the eye, 2.6 billion light-years away</span></div>
+  <div id="names" aria-hidden="true"><span>gamma ray</span><span>electron</span><span>positron</span></div>
   <div id="hud"></div>
   <div id="badge"></div>
   <p id="caption" aria-live="polite"></p>
@@ -54,7 +55,7 @@
   <section id="end" hidden>
     <h2>That was one. Your turn.</h2>
     <div class="cards">
-      <a href="quiz.html"><strong>Gamma ray or cosmic ray?</strong><span>Look at the camera images and decide. A computer plays against you.</span></a>
+      <a href="quiz.html"><strong>Gamma ray or cosmic ray?</strong><span>See what both look like in the cameras, and learn to tell them apart.</span></a>
       <a href="ctao-north.html"><strong>Run the array</strong><span>Fly around La Palma, choose a target and chase a gamma-ray burst.</span></a>
       <a href="lst.html"><strong>Walk up to a telescope</strong><span>45 m tall, and it turns half-way round in 20 seconds.</span></a>
     </div>
@@ -84,13 +85,17 @@
       <li>The stars: the 5080 brightest in the sky, in their true places and colours, as seen from La Palma.</li>
       <li>The galaxy 1ES 1011+496. The MAGIC telescopes, next to the CTAO site, saw it flare up in 2014. The tour
         aims 0.7° away from it because that is how the simulation was set up.</li>
+      <li>The Earth seen from above: sea, clouds, islands, mountains and city lights come from satellites. The clouds are those
+        of 2 August 2023, darkened to look like a night with a bright Moon.</li>
       <li>Speeds: "slowed down" is worked out live from the speed of light.</li>
     </ul>
     <h3>Drawn to explain</h3>
     <ul>
       <li>The particle tracks. They come from a small shower model that runs in your browser, which starts at the
         same height as the simulated shower. It is much simpler than the full simulation, and the tracks are
-        drawn three times wider apart.</li>
+        drawn three times wider apart. The first electron and positron fly almost on top of each other; we drew them some
+        40&nbsp;m apart so that you can see two.</li>
+      <li>The flicker of the camera pixels. Its brightness comes from the simulation, its rhythm from us.</li>
       <li>The light is far brighter than in life, and the band on the ground is about 20 times wider than the real
         flash. The telescopes are lit so that you can see them.</li>
       <li>The Milky Way is painted from its known position and shape. The landscape is only roughly La Palma.</li>
@@ -102,7 +107,10 @@
     <h3>Data</h3>
     <p>CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">Monte Carlo event lists, prod5</a>,
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, a selection, reformatted. These data are
-      preliminary and do not show the final performance of CTAO. Stars: Bright Star Catalogue, 5th edition.</p>
+      preliminary and do not show the final performance of CTAO. Stars: Bright Star Catalogue, 5th edition.
+      Sea, clouds and city lights: NASA EOSDIS GIBS. Land: <a href="https://cloudless.eox.at">Sentinel-2 cloudless 2017</a> by
+      EOX IT Services GmbH (contains modified Copernicus Sentinel data 2017), CC BY 4.0, reprojected and shaded. Heights:
+      Terrain Tiles on AWS, produced using Copernicus data and information funded by the European Union (EU-DEM layers).</p>
     <form method="dialog"><button class="main">Back to the tour</button></form>
   </dialog>
 
@@ -111,6 +119,7 @@
   <script src="data/stars.js"></script>
   <script src="data/events.js"></script>
   <script src="data/skymap.js"></script>
+  <script src="data/earth.js"></script>
   <script src="js/lstcam.js"></script>
   <script src="js/common.js"></script>
   <script src="js/parts.js"></script>
@@ -121,6 +130,7 @@
   <script src="js/sky.js"></script>
   <script src="js/shower.js"></script>
   <script src="js/event.js"></script>
+  <script src="js/earth.js"></script>
   <script src="js/array-scene.js"></script>
   <script src="js/north.js"></script>
   <script src="js/tour.js"></script>

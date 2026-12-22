@@ -29,6 +29,9 @@ button:hover, .btn:hover { background: rgba(255, 255, 255, 0.24); }
 #ring span { position: absolute; left: 60px; top: -24px; width: 210px; font-size: 15px; line-height: 1.35; color: #cfe2f7; }
 #ring b { display: block; color: var(--white); font-size: 18px; }
 
+#names span { position: fixed; z-index: 2; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; white-space: nowrap; font-size: 17px; line-height: 0; font-weight: 600; text-indent: 16px; text-shadow: 0 0 4px #000, 0 0 12px #000; }
+#names .left { direction: rtl; }
+
 #bar { position: fixed; z-index: 3; inset: auto 0 0; display: flex; align-items: center; gap: 14px; padding: 12px 24px 18px; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
 .running:not(.ended) #bar { opacity: 1; pointer-events: auto; }
 #chapters { flex: 1; display: flex; gap: 5px; min-width: 0; }

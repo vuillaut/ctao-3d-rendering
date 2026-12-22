@@ -152,6 +152,7 @@ function buildArray(SITE, view) {
   const outer = terrainMesh(40000, 260, 2600, true);
   scene.add(inner, outer);
 
+  let clouds = null;
   if (SITE.clouds) {
     const c = document.createElement('canvas'); c.width = c.height = 512;
     const g = c.getContext('2d'), img = g.createImageData(512, 512);
@@ -162,7 +163,7 @@ function buildArray(SITE, view) {
     g.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(30, 30); tex.encoding = THREE.sRGBEncoding;
-    const clouds = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xe6ecf5 }));
+    clouds = new THREE.Mesh(new THREE.PlaneGeometry(90000, 90000), new THREE.MeshStandardMaterial({ map: tex, roughness: 1, color: 0xe6ecf5 }));
     clouds.rotation.x = -Math.PI / 2; clouds.position.y = SITE.clouds.y;
     scene.add(clouds);
   }
@@ -269,5 +270,5 @@ function buildArray(SITE, view) {
     cam.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
   });
-  return { renderer, scene, cam, controls, M, sky, telescopes, array, terrainH, groundY, inner, vegetation, landmarks, pose, center: [cE, cN] };
+  return { renderer, scene, cam, controls, M, sky, telescopes, array, terrainH, groundY, inner, vegetation, clouds, landmarks, pose, center: [cE, cN] };
 }

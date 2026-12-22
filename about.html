@@ -64,7 +64,11 @@
           photon and the electronics, from CORSIKA and sim_telarray.</td></tr>
         <tr><td>Images on the array pages</td><td>Our own simple model, described below. The cameras there show gamma
           rays only.</td></tr>
-        <tr><td>Particle tracks</td><td>Our own small cascade, run in your browser, drawn three times wider than it is.
+        <tr><td>The Earth from above, in the tour</td><td>Real sea, clouds, land, heights and city lights, from satellites. We darkened
+          the daytime pictures to look like a night with a bright Moon. The blue of the air is computed from the way
+          air scatters light.</td></tr>
+        <tr><td>Particle tracks</td><td>Our own small cascade, run in your browser, drawn three times wider than it is. In
+          the tour, the first electron and positron are drawn some 40&nbsp;m apart; in reality they fly almost on top of each other.
           Above about 0.3&nbsp;TeV on the array pages, only some of the particles are drawn.</td></tr>
         <tr><td>Blue light</td><td>The shape follows the model below. It is far brighter than in life, and the
           moving band is much thicker than the real one, which is about a metre.</td></tr>
@@ -76,12 +80,14 @@
     </div>
     <p>The gamma ray of the tour has 1.08&nbsp;TeV. The simulation behind it points at 70° altitude, due north. The galaxy
       1ES&nbsp;1011+496 passes 0.7° from there as seen from La Palma, so we used it as the source.</p>
-    <p>The computer in the game is a random forest that sorts showers from the width, length, brightness and timing
-      of their images. It was trained on 4118 simulated showers, never on the one it judges, and gets 92% right.</p>
+    <p>The flicker in the cameras is the noise of the night sky. Each dark pixel blinks at random, with brightness values
+      taken from the dark pixels of the same simulated image. The rate of the flicker is ours: the files hold one value per
+      pixel, not a film. The game shows only bright showers, because the faint ones cover a few pixels.</p>
 
     <h2 id="models">The 3D models</h2>
     <p>Everything is drawn with <a href="https://threejs.org/">three.js</a> (r128), straight from code. There are
-      no imported meshes, no textures from photos and no build step. Open the HTML file and it runs.</p>
+      no imported meshes and no build step. Open the HTML file and it runs. The only photos are the satellite pictures of the
+      Canary Islands in the tour.</p>
     <ul>
       <li><strong>Telescopes.</strong> Each type has a builder in <code>js/</code>
         (<code>lst.js</code>, <code>mst.js</code>, <code>sst.js</code>, plus <code>magic.js</code>). It assembles the

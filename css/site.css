@@ -36,7 +36,7 @@ p { text-wrap: pretty; }
 .pic img { display: block; }
 .pic .scope { width: calc(var(--m) * var(--w)); height: auto; margin-bottom: calc(var(--m) * var(--sink) * -1); transition: filter 0.2s; }
 .pic:hover .scope { filter: brightness(1.08); }
-.sst { --w: 6.5; --sink: 1; }
+.sst { --w: 6.5; --sink: 1; justify-self: center; }
 .mst { --w: 15.975; --sink: 1.5; }
 .lst { --w: 29.45; --sink: 2.6; }
 .pic.sst, .first { grid-column: 1; }

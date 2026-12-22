@@ -1,5 +1,5 @@
 // The guided tour: one simulated gamma ray, from the sky to the sky map. The whole tour is a function of the time T
-// (seconds), so that it can be paused, moved and replayed. Needs the array scene, shower.js, event.js and the data files.
+// (seconds), so that it can be paused, moved and replayed. Needs the array scene, shower.js, event.js, earth.js and the data files.
 (() => {
   const $ = (id) => document.getElementById(id), H = HERO_EVENT, RAD = Math.PI / 180;
   const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ease = (a, b, x) => smoothstep(a, b, x), mix = (a, b, t) => a + (b - a) * t;
@@ -7,15 +7,19 @@
 
   // ---- Scene: the telescopes at their positions in the simulation that made the event ----
   const site = Object.assign({}, NORTH, { layout: H.tels.map((t) => ({ name: t.name, kind: t.kind, E: t.E, N: t.N, z: t.z })).concat(NORTH.layout.filter((t) => t.context)) });
-  const { renderer, scene, cam, controls, sky, telescopes, array, terrainH, groundY, pose } = buildArray(site, $('view'));
+  const { renderer, scene, cam, controls, sky, telescopes, array, terrainH, groundY, clouds, pose } = buildArray(site, $('view'));
   controls.enabled = false;
+  const onGround = scene.children.filter((o) => !o.isLight && ![sky.dome, sky.stars, sky.dipper].includes(o)); // hidden while the tour is high up
+  const earth = makeEarth(scene, NORTH.refAlt);
   const SOURCE = [153.767, 49.434], SIDEREAL = 153.92; // 1ES 1011+496 (J2000) due north at 69.4°, as in the simulation
   sky.setTime(SIDEREAL);
   const dirOf = (az, el) => v(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), -Math.cos(az * RAD) * Math.cos(el * RAD));
 
   // ---- Shower ----
+  const PAIR = 24, PAIR_DIR = dirOf(35, 0); // m; across the view when the pair appears
   const s = dirOf(H.az, H.alt), I = world(H.core[0], H.core[1], terrainH(H.core[0], H.core[1]));
-  const sh = simulateTracks({ E: H.energy, s, I, siteAlt: NORTH.refAlt + I.y, hFirst: H.hFirst, seed: 1, maxTracks: 45000, photons: 12000, spread: 3, groundY: (x, z) => groundY(x, -z) });
+  const sh = simulateTracks({ E: H.energy, s, I, siteAlt: NORTH.refAlt + I.y, hFirst: H.hFirst, seed: 1, maxTracks: 45000, photons: 12000, spread: 3, 
+    pair: { half: PAIR, dir: PAIR_DIR }, groundY: (x, z) => groundY(x, -z) });
   const view = makeShowerView(scene), pool = makeLightPool(scene, groundY), d0 = sh.d0;
   view.load(sh); pool.load({ I, s, d0, E: H.energy }); view.show(true); pool.mesh.visible = true;
   const altitude = (F) => NORTH.refAlt + I.y + (d0 - F) * s.y;
@@ -27,7 +31,6 @@
   const flash = new THREE.DirectionalLight(0x1f5cff, 0);
   flash.position.copy(I).addScaledVector(s, 900); flash.target.position.copy(I);
   scene.add(flash, flash.target);
-  const fogLow = scene.fog.color.clone(), fogHigh = new THREE.Color(0.007, 0.019, 0.042);
 
   // ---- Telescopes and their images ----
   const glowTex = (() => {
@@ -39,15 +42,13 @@
     const t = array[i], im = readImage(e), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
     t.pixels.material.toneMapped = false; pose(t, 0, 70); t.root.updateMatrixWorld(true);
     halo.scale.setScalar(t.kind === 'LST' ? 46 : 26); halo.position.copy(t.el.localToWorld(v(0, 0, -t.F))); scene.add(halo);
-    return { e, t, im, halo, at: arrivalAt(t.el.localToWorld(v(0, 0, 0)), I, s, d0), shown: null };
+    return { e, t, im, halo, at: arrivalAt(t.el.localToWorld(v(0, 0, 0)), I, s, d0), lit: null };
   });
   const col = new THREE.Color(), pixCol = (L) => { const [r, g2, b] = imageColour(L); return col.setRGB(r / 255, g2 / 255, b / 255).convertSRGBToLinear(); };
   const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
   spark.position.copy(I).addScaledVector(s, d0); scene.add(spark);
-  function paint(x, tns) { // tns: ns after the first light in this camera; -1e3: noise only
-    if (x.shown === tns) return;
-    x.shown = tns;
-    for (let i = 0; i < x.im.level.length; i++) x.t.pixels.setColorAt(i, pixCol(levelAt(x.im, i, tns)));
+  function paint(x, tns, clock) { // tns: ns after the first light in this camera; -1e3: noise only
+    for (let i = 0; i < x.im.level.length; i++) x.t.pixels.setColorAt(i, pixCol(levelAt(x.im, i, tns, clock)));
     x.t.pixels.instanceColor.needsUpdate = true;
   }
   const inside = tels[2]; // LSTN-03: the light crosses its camera in 6 ns
@@ -63,8 +64,8 @@
     [13.4, 18.8, 'Find the Big Dipper. Tonight the telescopes point next to its bowl.'],
     [19.3, 25.8, 'A galaxy lies there, 2.6 billion light-years away, with a giant black hole at its centre. Its name is 1ES&nbsp;1011+496.'],
     [26.6, 31.2, 'One gamma ray from that galaxy reaches the Earth. It carries 500 billion times the energy of visible light.'],
-    [31.7, 36.2, '42 km up it meets the air and turns into matter: an electron and its antiparticle, a positron.'],
-    [36.7, 41.6, 'They make new gamma rays, which make new pairs. Within a few kilometres there are more than a thousand.'],
+    [31.7, 36.4, '42 km up it meets the air and turns into matter: an electron and its antiparticle, a positron.'],
+    [36.9, 41.6, 'They make new gamma rays, which make new pairs. Within a few kilometres there are more than a thousand.'],
     [42.1, 46.8, 'These particles outrun light itself, which is slower in air. That makes them shine, in blue.'],
     [47.4, 53.4, 'The particles die out high above the ground. Their blue light lands: a disc 250 m wide and about a metre thick.'],
     [53.9, 60.6, 'It crosses the array in less than a millionth of a second. An eye would miss it.'],
@@ -77,7 +78,7 @@
     [96.9, 105.4, 'Keep counting, and one spot stands out. That is the galaxy.'],
   ];
   // Front of the shower: distance travelled since the first interaction (m) against T
-  const FRONT = [[26, -21000], [31.4, -120], [33, 160], [36, 20500], [38.5, 27000], [42, 32000], [47, 37500], [47.8, d0 - 1250], [50.8, d0 - 400], [58.6, d0 + 230], [61, d0 + 520], [62, d0 + 3000]];
+  const FRONT = [[26, -21000], [31.2, -260], [34.6, 760], [36.8, 20500], [38.5, 27000], [42, 32000], [47, 37500], [47.8, d0 - 1250], [50.8, d0 - 400], [58.6, d0 + 230], [61, d0 + 520], [62, d0 + 3000]];
   function curve(K, T) { // monotone cubic through the points
     if (T <= K[0][0]) return K[0][1]; const n = K.length; if (T >= K[n - 1][0]) return K[n - 1][1];
     let i = 0; while (T > K[i + 1][0]) i++;
@@ -102,8 +103,8 @@
   }
   // Beside the shower, looking across it, with the front a little below the middle of the picture
   function chase(T) {
-    const F = Math.max(front(T), -21000), P = I.clone().addScaledVector(s, d0 - F), az = mix(248, 205, ease(26, 47, T)) * RAD;
-    const dist = curve([[26, 900], [31, 260], [34, 520], [38, 1500], [42.5, 2500], [47, 3000]], T), rise = curve([[26, 0.12], [38, 0.10], [47, 0.34]], T);
+    const F = Math.max(front(T), -21000), P = I.clone().addScaledVector(s, d0 - F), az = mix(300, 335, ease(28, 47, T)) * RAD;
+    const dist = curve([[26, 900], [31, 330], [34.4, 420], [38.2, 1500], [42.5, 2500], [47, 3000]], T), rise = curve([[26, 0.2], [38, 0.2], [47, 0.4]], T);
     const p = P.clone().add(v(Math.sin(az) * dist, rise * dist, -Math.cos(az) * dist));
     return shot(p, P.clone().addScaledVector(s, 0.13 * dist), 48);
   }
@@ -129,17 +130,12 @@
   // ---- Flat pictures: the thirteen images, then the sky map ----
   const cv = $('flat'), g = cv.getContext('2d'), SKY = H.source;
   const WIDTH = { LST: 4.8, MST: 8.5 }; // degrees
-  const stamp = (x, all) => { // one camera, as seen on the sky: east to the right, up at the top
-    const c = document.createElement('canvas'); c.width = c.height = 640; const k = c.getContext('2d'), f = H.focal[x.e.kind], ppd = 640 / WIDTH[x.e.kind], r = 0.05 / f / RAD * ppd * 0.52;
-    for (let i = 0; i < x.im.level.length; i++) {
-      if (!all && !x.im.kept[i]) continue;
-      const lon = LSTCAM_PIXELS[2 * i + 1] / f / RAD, lat = LSTCAM_PIXELS[2 * i] / f / RAD, L = x.im.level[i];
-      k.fillStyle = `rgba(${imageColour(L)},${all ? 1 : clamp(0.25 + L)})`;
-      k.beginPath(); k.arc(320 + lon * ppd, 320 - lat * ppd, r, 0, 7); k.fill();
-    }
-    return c;
+  const stamp = (x, c, clock) => { // one camera, as seen on the sky: east to the right, up at the top. clock: with the noise, at that time
+    const all = clock !== undefined, k = c.getContext('2d'), s = 320 / WIDTH[x.e.kind] * 2 / (H.focal[x.e.kind] * RAD); // 640 px across; px per metre
+    k.clearRect(0, 0, 640, 640);
+    paintCamera(k, 320, 320, s, all ? (i) => levelAt(x.im, i, 1e3, clock) : (i) => x.im.kept[i] ? x.im.level[i] : -1, all ? null : (L) => clamp(0.25 + L));
   };
-  for (const x of tels) { x.full = stamp(x, true); x.clean = stamp(x, false); }
+  for (const x of tels) { for (const k of ['full', 'clean']) { x[k] = document.createElement('canvas'); x[k].width = x[k].height = 640; } stamp(x, x.full, 0); stamp(x, x.clean); }
   const COL = { LST: '#ffd27a', MST: '#8fd3ff' };
   // sky map: reconstructed directions, first the hero event
   const pairs = (b) => { const a = decode16(b), o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] / 5000, a[i + 1] / 5000]); return o; };
@@ -211,6 +207,7 @@
     if (T < 26.4 || T > 60.8) return 0;
     const f = (front(T + 0.05) - front(T - 0.05)) / 0.1; return f > 1 ? 2.998e8 / f : 0;
   }
+  const names = [...document.querySelectorAll('#names span')], namesMid = (F) => new THREE.Vector3().copy(I).addScaledVector(s, d0 - F).project(cam).x;
   let lastCap = '', lastBadge = '', badgeAt = -9;
   function overlay(T) {
     const c = started && T < END && CAPTIONS.find(([a, b]) => T >= a && T < b), txt = c ? c[2] : ''; if (txt !== lastCap) { if (txt) capEl.innerHTML = txt; capEl.classList.toggle('on', !!txt); lastCap = txt; }
@@ -219,12 +216,21 @@
       : T > 91 ? `<b>${mapCount(T).toLocaleString('en')}</b> ${mapCount(T) > 1 ? 'showers' : 'shower'}` : '';
     if (hud.innerHTML !== h) hud.innerHTML = h; hud.classList.toggle('on', !!h);
     fade.style.opacity = Math.max(1 - Math.min(Math.abs(T - 26) / 0.55, 1), 1 - Math.min(Math.abs(T - 47) / 0.5, 1), T < 1.2 ? 1 - T / 1.2 : 0);
+    // names on the particles where the gamma ray turns into two
+    const spread = PAIR * (1 - Math.exp(-Math.max(0, F) / 260)), across = PAIR_DIR.clone().addScaledVector(s, -PAIR_DIR.dot(s)).normalize();
+    for (const [el, side, a] of [[names[0], 0, ease(27.4, 28, T) * (F < 0 ? 1 : 0)], [names[1], 1, ease(32.3, 32.8, T) * (1 - ease(35, 35.5, T))], [names[2], -1, ease(32.3, 32.8, T) * (1 - ease(35, 35.5, T))]]) {
+      el.style.opacity = a; if (!a) continue;
+      proj.copy(I).addScaledVector(s, d0 - F).addScaledVector(across, side * spread).project(cam);
+      el.style.transform = `translate(${(proj.x + 1) / 2 * innerWidth}px, ${(1 - proj.y) / 2 * innerHeight}px)`; if (side) el.classList.toggle('left', proj.x < namesMid(F));
+    }
     const r = ease(21, 23, T) * (T < 26 ? 1 : 0); ring.style.opacity = r;
     if (r) { proj.copy(srcDir).multiplyScalar(5e4).add(cam.position).project(cam); ring.style.transform = `translate(${(proj.x + 1) / 2 * innerWidth}px, ${(1 - proj.y) / 2 * innerHeight}px)`; }
     bars.forEach((b, i) => { b.firstChild.style.transform = `scaleX(${clamp((T - CH[i][0]) / (CH[i + 1][0] - CH[i][0]))})`; b.classList.toggle('now', T >= CH[i][0] && T < CH[i + 1][0]); });
   }
 
   // ---- One frame ----
+  let turn = 0;
+  const cloudColour = clouds.material.color.clone();
   function frame(T, time) {
     const F = front(T), S = shotAt(T), k = ease(8, 14.5, T);
     for (const t of telescopes) if (T < 15 || t.curEl !== 70) pose(t, mix(-32, 0, k), mix(38, 70, k)); // LSTs turn faster than this
@@ -233,17 +239,23 @@
     cam.near = T > 61 ? 0.3 : 1; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     const showerOn = T > 26 && T < 61.5;
     view.show(showerOn); pool.show(T > 47 && T < 62, T < 61.2); pool.move(F);
-    scene.fog.color.copy(fogLow).lerp(fogHigh, smoothstep(2500, 9000, cam.position.y));
-    const sp = F / 900; spark.material.opacity = T < 47 && F > 0 && sp < 5 ? Math.exp(-sp) : 0; spark.scale.setScalar(150 + 160 * Math.min(1, sp));
-    view.U.front.value = F; view.U.tail.value = T < 47 ? 1500 : 400; view.U.trace.value = T < 47 ? 0.3 : 0.10; view.U.gain.value = T < 47 ? mix(1.6, 0.36, ease(35, 42, T)) : 0.6;
-    view.U.dot.value = T < 47 ? 1 : 0.9; view.U.blue.value = T < 47 ? 0.8 : 1.25; view.rain.visible = T > 40 && T < 61.5;
+    const high = T >= 26 && T < 47; earth.group.visible = high; if (high) earth.update(cam);
+    for (const o of onGround) o.visible = !high;
+    spark.material.opacity = T < 47 && F > 0 ? 0.55 * Math.exp(-F / 160) : 0; spark.scale.setScalar(16); // a small mark where the gamma ray ends
+    view.U.front.value = F; view.U.tail.value = T < 47 ? 1500 : 400; view.U.trace.value = T < 47 ? 0.3 : 0.10; view.U.gain.value = T < 47 ? mix(1.5, 0.2, ease(35, 41, T)) : 0.6;
+    view.U.dot.value = T < 47 ? mix(2.6, 1, ease(34.5, 37, T)) : 0.9; view.U.blue.value = T < 47 ? 0.8 : 1.25; view.rain.visible = T > 40 && T < 61.5;
     flash.intensity = T > 47 && T < 62 ? 1.0 * Math.exp(-(((F - d0 - 20) / 190) ** 2)) : 0;
+    clouds.material.color.copy(cloudColour).multiplyScalar(1 / (1 + 9 * flash.intensity)); // the flash lights the array, not the clouds far below
     for (const x of tels) {
       const late = F - x.at, lit = T > 47 && late > 0;
       x.halo.material.opacity = lit && T < 62 ? (0.85 * Math.exp(-late / 90) + 0.22) * (1 - ease(60.6, 61.8, T)) : 0;
-      if (x !== inside || T < 62) paint(x, lit ? 1e3 : -1e3);
+      x.now = lit ? 1e3 : -1e3;
+      if ((x !== inside || T < 62) && x.lit !== lit) { paint(x, x.now, time / 0.45); x.lit = lit; }
     }
-    if (T >= 62) paint(inside, T > CAM_T1 ? 1e3 : cameraNs(T));
+    // The noise of the night sky never stops: one camera per frame gets fresh noise, and every frame the one we look at
+    const x = tels[turn = (turn + 1) % tels.length];
+    if (T > 60.8) { if (T < 75.2) paint(inside, T > CAM_T1 ? 1e3 : T < 62 ? inside.now : cameraNs(T), time / 0.45); } else if (T < 26 || T > 47) paint(x, x.now, time / 0.45);
+    if (T > 73 && T < 81.5) for (let i = 0; i < 2; i++) { const y = tels[(turn * 2 + i) % tels.length]; stamp(y, y.full, time / 0.6); }
     renderer.toneMappingExposure = mix(1.05, 0.55, ease(47, 49, T) * (1 - ease(59.5, 62, T))); // darker night while the light lands
     sky.dipper.visible = T > 13 && T < 26; sky.dipU.draw.value = ease(13.6, 17, T); sky.dipU.fade.value = 1 - ease(20, 23, T);
     sky.starU.gain.value = mix(1, 6, ease(19, 24, T) * (T < 26 ? 1 : 0));
@@ -253,7 +265,7 @@
   }
 
   // ---- Playing ----
-  let T = 0, playing = false, started = false, last = 0;
+  let warm = 0, T = 0, playing = false, started = false, last = 0;
   const playBtn = $('play');
   const setPlaying = (p) => { playing = p; playBtn.classList.toggle('paused', !p); playBtn.setAttribute('aria-label', p ? 'Pause' : 'Play'); };
   function go(t) { T = clamp(t, 0, END); $('end').hidden = true; document.body.classList.remove('ended'); if (!started) begin(t); setPlaying(true); }
@@ -273,9 +285,12 @@
     if (e.key === 'ArrowLeft') go(T - CH[Math.max(0, i)][0] > 2 || i <= 0 ? CH[Math.max(0, i)][0] : CH[i - 1][0]);
   });
   const size = () => { const d = Math.min(devicePixelRatio, 2); cv.width = innerWidth * d; cv.height = innerHeight * d; }; size(); addEventListener('resize', size);
+  const WARM = [30, 45, 48, 57, 66, 76, 82, 90.3, 95];
   function tick(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (playing) { T += dt; if (T >= END) { T = END; finish(); } }
+    // Draw moments from later chapters once, out of sight, so that nothing has to be compiled or uploaded while the tour runs
+    if (warm < WARM.length && (warm || earth.ready())) frame(WARM[warm++], 0);
     frame(started ? T : 3.2 + 2 * Math.sin(now / 9000), now / 1000);
     requestAnimationFrame(tick);
   }

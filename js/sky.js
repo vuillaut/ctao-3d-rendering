@@ -49,9 +49,7 @@ function makeNightSky(scene, latitude) {
         float rift = smoothstep(0.42, 0.68, fb(g * vec3(6.0, 6.0, 13.0) + 4.0)) * exp(-pow((lat - 0.02) / 0.075, 2.0)) * toCentre;
         band *= 1.0 - 0.85 * rift;
         col += milky * band * mix(vec3(0.046, 0.058, 0.090), vec3(0.086, 0.073, 0.068), bulge) * smoothstep(0.0, 0.25, up);
-        float air = smoothstep(4.0, 30.0, high);
-        col += air * (vec3(0.010, 0.034, 0.075) * exp(-up * 34.0) + vec3(0.004, 0.016, 0.010) * exp(-pow((up - 0.045) / 0.012, 2.0)));  // the atmosphere from above, with its airglow
-        if (d.y + dip < 0.0) col = mix(mix(vec3(0.0052, 0.0104, 0.0300), vec3(0.003, 0.0045, 0.008), smoothstep(0.0, -0.15, d.y + dip)), vec3(0.007, 0.019, 0.042), air) * glow;
+        if (d.y + dip < 0.0) col = mix(vec3(0.0052, 0.0104, 0.0300), vec3(0.003, 0.0045, 0.008), smoothstep(0.0, -0.15, d.y + dip)) * glow;
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <encodings_fragment>

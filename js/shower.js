@@ -13,15 +13,16 @@ const mulberry = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imu
 
 // { E (TeV), primary: 'gamma' | 'proton', s: unit vector towards the source, I: impact point, siteAlt (m a.s.l.),
 //   hFirst (m a.s.l., optional), seed, maxTracks, photons, groundY(x, z),
-//   spread: how many times wider than in the model the tracks are drawn }
-function simulateTracks({ E, primary = 'gamma', s, I, siteAlt, hFirst, seed = 1, maxTracks = 14000, photons = 7000, spread = 1, groundY }) {
+//   spread: how many times wider than in the model the tracks are drawn;
+//   pair: { half (m), dir }: draw the first electron and positron this far apart, along dir, so that they show as two }
+function simulateTracks({ E, primary = 'gamma', s, I, siteAlt, hFirst, seed = 1, maxTracks = 14000, photons = 7000, spread = 1, pair, groundY }) {
   const rnd = mulberry(seed), X_SEA = 1030, H = 7600, X0 = 36.7, EC = 0.083, sin = Math.max(0.2, s.y), GeV = E * 1000;
   const depth = (d) => X_SEA * Math.exp(-(siteAlt + d * sin) / H) / sin;            // slant depth at distance d from the ground
   const distAt = (X) => (H * Math.log(X_SEA / (X * sin)) - siteAlt) / sin;
   const expo = () => -Math.log(1 - rnd()), gauss = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(2 * Math.PI * rnd());
   const d0 = hFirst ? (hFirst - siteAlt) / sin : distAt((primary === 'gamma' ? 47 : 80) * Math.max(0.12, expo()));
   // particle: [kind, energy GeV, distance to ground, x, y, slope x, slope y, weight]; kinds: 0 photon, 1 electron, 2 muon, 3 hadron
-  const segs = [], stack = [];
+  let segs = []; const stack = [];
   // Thinning, as in CORSIKA: below the energy "thin" each splitting keeps its branches with a probability equal to
   // their share of the energy, and the survivors count for more. Showers up to about 1 TeV are drawn in full.
   let thin = 0, parent = null;
@@ -29,16 +30,16 @@ function simulateTracks({ E, primary = 'gamma', s, I, siteAlt, hFirst, seed = 1,
   const push = (k, e, d, x, y, ax, ay) => {
     let w = parent[7];
     if (k < 2 && e < thin) { const p = Math.min(1, e / Math.min(thin, parent[1])); if (rnd() > p) return; w /= p; }
-    stack.push([k, e, d, x, y, ax, ay, w]);
+    stack.push([k, e, d, x, y, ax, ay, w, parent[8]]);
   };
   const track = (p, d1, bend) => {
     let [k, e, d, x, y, ax, ay] = p; d1 = Math.max(0, d1);
     const L = d - d1, x1 = x + ax * L, y1 = y + ay * L;
-    segs.push([k, e, d, x, y, d1, x1, y1, p[7]]);
+    segs.push([k, e, d, x, y, d1, x1, y1, p[7], p[8]]);
     if (bend) { ax += bend * gauss(); ay += bend * gauss(); }
     return [x1, y1, ax, ay];
   };
-  if (primary === 'gamma') { stack.push([1, GeV * 0.6, d0, 0, 0, 0, 0, 1], [1, GeV * 0.4, d0, 0, 0, 0, 0, 1]); } else stack.push([4, GeV, d0, 0, 0, 0, 0, 1]);
+  if (primary === 'gamma') { stack.push([1, GeV * 0.6, d0, 0, 0, 0, 0, 1, 1], [1, GeV * 0.4, d0, 0, 0, 0, 0, 1, -1]); } else stack.push([4, GeV, d0, 0, 0, 0, 0, 1, 0]);
   while (stack.length && segs.length < maxTracks) {
     const p = parent = stack.pop(), [k, e, d] = p, X = depth(d);
     if (k === 0 || k === 1) {
@@ -68,14 +69,23 @@ function simulateTracks({ E, primary = 'gamma', s, I, siteAlt, hFirst, seed = 1,
   const hist = new Float64Array(110);
   for (const [k, , d, , , d1, , , w] of segs) if (k === 1) for (let i = Math.ceil(depth(d) / 10); i <= depth(d1) / 10 && i < 110; i++) hist[i] += w;
   const xMax = 10 * hist.indexOf(Math.max(...hist)), nMax = Math.max(...hist);
-  segs.push([4, GeV, d0 + 25000, 0, 0, d0, 0, 0, 1]);                                 // the primary, on its way in
+  segs.push([4, GeV, d0 + 25000, 0, 0, d0, 0, 0, 1, 0]);                                 // the primary, on its way in
   // ---- to world coordinates ----
   const U = new THREE.Vector3(0, 1, 0).cross(s).normalize(), V = s.clone().cross(U);
   const at = (d, x, y, o, i) => { o[i] = I.x + s.x * d + U.x * x + V.x * y; o[i + 1] = I.y + s.y * d + U.y * x + V.y * y; o[i + 2] = I.z + s.z * d + U.z * x + V.z * y; };
+  // The two halves of the shower start apart and close up again as they widen
+  const [pu, pv] = pair ? [pair.dir.dot(U), pair.dir.dot(V)].map((c, _, a) => c / Math.hypot(...a)) : [0, 0];
+  const apart = (d) => { const F = Math.max(0, d0 - d); return pair ? pair.half * (1 - Math.exp(-F / 260)) * Math.exp(-F / 7000) : 0; };
+  if (pair) segs = segs.flatMap((g) => { // the first two tracks are long: cut them up, so that they can bend
+    const [k, e, d, x, y, d1, x1, y1, w, side] = g; if (d < d0 || !side) return [g];
+    const F = [0, 40, 80, 130, 190, 270, 370, 500, 700, 1000, 1500, 2300, 3500, 5000, 7000, 10000].filter((f) => f < d0 - d1).concat(d0 - d1), at = (f) => f / (d0 - d1);
+    return F.slice(1).map((f, i) => [k, e, d0 - F[i], x + (x1 - x) * at(F[i]), y + (y1 - y) * at(F[i]), d0 - f, x + (x1 - x) * at(f), y + (y1 - y) * at(f), w, side]);
+  });
   const N = segs.length, a = new Float32Array(3 * N), b = new Float32Array(3 * N), t = new Float32Array(2 * N), kind = new Float32Array(N), light = [];
   let total = 0;
-  segs.forEach(([k, e, d, x, y, d1, x1, y1, w], i) => {
-    at(d, x * spread, y * spread, a, 3 * i); at(d1, x1 * spread, y1 * spread, b, 3 * i); t[2 * i] = d0 - d; t[2 * i + 1] = d0 - d1; kind[i] = k;
+  segs.forEach(([k, e, d, x, y, d1, x1, y1, w, side], i) => {
+    const o = side * apart(d), o1 = side * apart(d1);
+    at(d, x * spread + o * pu, y * spread + o * pv, a, 3 * i); at(d1, x1 * spread + o1 * pu, y1 * spread + o1 * pv, b, 3 * i); t[2 * i] = d0 - d; t[2 * i + 1] = d0 - d1; kind[i] = k;
     const h = siteAlt + 0.5 * (d + d1) * sin, eta = 2.92e-4 * Math.exp(-h / 8400), min = 0.000511 / Math.sqrt(2 * eta);   // Cherenkov threshold
     if ((k === 1 && e > min) || (k === 2 && e > 207 * min)) { total += w * (depth(d1) - depth(d)); light.push([total, i]); }
   });

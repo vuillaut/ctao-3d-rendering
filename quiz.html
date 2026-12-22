@@ -6,11 +6,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Gamma ray or cosmic ray? · CTAO in 3D</title>
   <meta name="description"
-    content="A game with camera images from the simulations of CTAO: tell the gamma rays from the cosmic rays, and see if you beat the computer.">
+    content="See what gamma rays and cosmic rays look like in the cameras of CTAO, with images from its simulations, and learn to tell them apart.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Gamma ray or cosmic ray?">
   <meta property="og:description"
-    content="Tell the gamma rays from the cosmic rays in simulated CTAO camera images, and see if you beat the computer.">
+    content="See what they look like in the cameras of CTAO, and learn to tell them apart.">
   <meta property="og:url" content="https://vuillaut.github.io/ctao-3d-rendering/quiz.html">
   <meta property="og:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-quiz.png">
   <meta property="og:image:width" content="1200">
@@ -37,39 +37,36 @@
   </nav>
 
   <main>
-    <section id="play">
-      <h1>Gamma ray or cosmic ray?</h1>
-      <p class="lead">Four telescopes photographed the same shower. A <b>gamma ray</b> leaves thin, clean streaks. A
-        <b>cosmic ray</b> is a piece of an atom; it smashes up the air and leaves wide, patchy or broken shapes.</p>
-      <div id="marks"></div>
-      <div id="cams">
-        <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
-        <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
-        <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
-        <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+    <h1>Gamma ray or cosmic ray?</h1>
+    <p class="lead">Four telescopes photographed the same shower. A <b>gamma ray</b> leaves thin, clean streaks. A
+      <b>cosmic ray</b> is a piece of an atom; it smashes up the air and leaves wide, patchy or broken shapes.</p>
+    <div id="cams">
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+    </div>
+    <div id="act">
+      <div id="ask">
+        <p>Which one is this?</p>
+        <div class="row"><button id="isG" class="main">Gamma ray</button><button id="isP" class="main">Cosmic ray</button></div>
       </div>
-      <div id="act">
-        <div id="ask" class="row"><button id="isG" class="main">Gamma ray</button><button id="isP" class="main">Cosmic ray</button></div>
-        <div id="told" hidden>
-          <p id="said" role="status"></p>
-          <div class="row" style="margin-top:14px"><button id="next" class="main">Next shower</button></div>
-        </div>
+      <div id="told" hidden>
+        <p id="said" role="status"></p>
+        <div class="row"><button id="next" class="main">Next shower</button></div>
       </div>
-    </section>
-
-    <section id="result" hidden>
-      <h1 id="verdict"></h1>
-      <div class="score"><span><strong id="mine"></strong>right out of 10, you</span><span><strong id="theirs"></strong>right out of 10, computer</span></div>
-      <p>Telescopes like these record far more cosmic rays than gamma rays, thousands for each one even from a bright
-        source. Sorting them is the first job of every analysis.</p>
-      <div class="row"><button id="more" class="main">Play ten more</button><a class="btn" href="tour.html">Follow one gamma ray</a></div>
-    </section>
+    </div>
+    <div id="more">
+      <button id="replay">Replay the flash</button><button id="seeG">Show me a gamma ray</button><button id="seeP">Show me a cosmic ray</button>
+      <span id="tally" role="status"></span>
+    </div>
   </main>
 
   <footer>
-    <p>The 120 showers were picked at random from the CTAO simulations and split evenly between gamma rays and protons
-      of similar brightness. The computer is a small random forest that we trained for this game; it gets 92% right.
-      Data: CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">prod5 event lists</a>,
+    <p>Each flash lasts a few billionths of a second; here it is slowed down hundreds of millions of times. The flicker is
+      the light of the night sky, which the cameras pick up all the time. In real life cosmic rays outnumber gamma rays by thousands to one,
+      even from a bright source. The 120 showers here were picked at random among the bright ones in the CTAO simulations, half gamma rays
+      and half protons of similar brightness. Data: CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">prod5 event lists</a>,
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, a selection, reformatted. Preliminary: they
       do not show the final performance of CTAO.</p>
   </footer>

@@ -3,19 +3,13 @@ body { background: var(--night); color: var(--white); min-height: 100vh; min-hei
 [hidden] { display: none !important; }
 main { width: 100%; max-width: 1240px; margin: 0 auto; padding: clamp(14px, 3.4vh, 40px) var(--gutter) 28px; flex: 1; display: flex; flex-direction: column; }
 h1 { margin: 0; font-size: clamp(28px, 3.7vw, 50px); font-weight: 720; font-stretch: 112%; letter-spacing: -0.015em; line-height: 1.06; text-wrap: balance; }
-.lead { margin: 12px 0 0; max-width: 72ch; color: #cbd7e8; }
+.lead { margin: 12px 0 0; max-width: 104ch; text-wrap: balance; color: #cbd7e8; }
 .lead b { color: var(--white); font-weight: 640; }
-#marks { display: flex; gap: 6px; margin: clamp(14px, 3vh, 28px) 0 14px; align-items: center; font-size: 15px; color: var(--muted); }
-#marks i { width: 26px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.18); }
-#marks .now { background: var(--white); }
-#marks .right { background: #58d68d; }
-#marks .wrong { background: #ff7a6b; }
-#marks span { margin-left: 10px; font-variant-numeric: tabular-nums; }
-#cams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 22px); max-width: calc((100svh - 440px) * 4.3); width: 100%; margin: 0 auto; }
+#cams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 22px); max-width: calc((100svh - 474px) * 4.3); width: 100%; margin: clamp(14px, 3vh, 28px) auto 0; }
 #cams figure { margin: 0; }
 #cams canvas { display: block; width: 100%; aspect-ratio: 1; }
 #cams figcaption { text-align: center; font-size: 14px; color: var(--muted); margin-top: 4px; }
-#act { min-height: 128px; margin-top: 18px; display: grid; justify-items: center; align-content: start; gap: 14px; text-align: center; }
+#act { min-height: 168px; margin-top: 18px; display: grid; justify-items: center; align-content: start; gap: 14px; text-align: center; }
 .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; }
 button, .btn { font: inherit; font-size: 17px; font-weight: 640; color: var(--white); background: rgba(255, 255, 255, 0.13); border: 0; border-radius: 4px; padding: 12px 24px; cursor: pointer; text-decoration: none; display: inline-block; }
 button:hover, .btn:hover { background: rgba(255, 255, 255, 0.24); }
@@ -25,10 +19,11 @@ button:hover, .btn:hover { background: rgba(255, 255, 255, 0.24); }
 #said b { font-size: 21px; font-weight: 700; display: block; }
 #said .right { color: #7fe3a8; }
 #said .wrong { color: #ff9a8e; }
-#result { flex: 1; display: grid; align-content: center; justify-items: start; gap: 18px; padding: 24px 0; }
-#result p { margin: 0; max-width: 62ch; font-size: 19px; color: #cbd7e8; }
-.score { display: grid; grid-template-columns: auto auto; gap: 0 42px; font-size: 16px; color: var(--muted); }
-.score strong { display: block; color: var(--white); font-size: clamp(54px, 9vw, 104px); line-height: 1; font-weight: 760; font-stretch: 112%; font-variant-numeric: tabular-nums; }
+#ask p { margin: 0 0 12px; font-size: 19px; font-weight: 640; }
+#told .row { margin-top: 14px; }
+#more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; margin-top: 18px; }
+#more button { font-size: 15px; font-weight: 560; padding: 8px 14px; }
+#tally { flex-basis: 100%; text-align: center; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.5em; }
 footer { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 var(--gutter) 24px; font-size: 14px; color: var(--muted); }
 footer p { margin: 0; max-width: 110ch; }
 footer a { color: #cfe2f7; }
@@ -37,6 +32,5 @@ footer a { color: #cfe2f7; }
   #cams figcaption { font-size: 13px; margin-top: 0; }
   .lead { font-size: 15.5px; line-height: 1.45; }
   .begun .lead { display: none; }
-  #marks i { width: 18px; }
   #act button { padding: 13px 20px; }
 }

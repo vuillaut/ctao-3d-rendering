@@ -1,49 +1,48 @@
-// "Gamma ray or cosmic ray?": rounds of ten showers from data/quiz.js, against the answers of a random forest.
+// "Gamma ray or cosmic ray?": simulated showers from data/quiz.js, to look at and to sort.
 (() => {
-  const $ = (id) => document.getElementById(id), ROUND = 10, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const cams = [...document.querySelectorAll('#cams figure')], marks = $('marks');
-  let deck = [], round = [], k = 0, mine = 0, theirs = 0, open = false, raf = 0;
+  const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches, SWEEP = 1.6; // s
+  const cams = [...document.querySelectorAll('#cams figure')], ctx = cams.map((f) => f.firstElementChild.getContext('2d'));
+  const decks = { all: [], 1: [], 0: [] };
+  let e = null, images = [], open = false, right = 0, tried = 0, t0 = 0, last = -1e9;
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const deal = (k) => { if (!decks[k].length) decks[k] = shuffle(QUIZ.filter((x) => k === 'all' || x.g === k)); return decks[k].pop(); };
   const energy = (E) => E < 1 ? `${Math.round(E * 100) * 10} GeV` : `${E.toFixed(1)} TeV`;
-  const R = 1.215, corner = [...Array(6)].map((_, i) => { const a = LSTCAM_ROT + Math.PI / 6 + i * Math.PI / 3, r = 0.05 / Math.sqrt(3) * 0.93; return [r * Math.cos(a), r * Math.sin(a)]; });
+  const LOOK = {
+    1: 'A gamma ray makes one narrow cascade of electrons and positrons, so each telescope records a thin, smooth streak.',
+    0: 'This one was a proton. It broke up in the air, and the pieces started cascades of their own, which usually makes the images wider and patchier. A ring means that a muon, one of those pieces, passed close to the telescope.',
+  };
 
-  function levels(b64) { const u = bytesOf(b64); return Float32Array.from({ length: 1855 }, (_, i) => (i & 1 ? u[i >> 1] >> 4 : u[i >> 1] & 15) / 15); }
-  function paint(cv, L, shown) { // as seen on the sky: the camera turned by half a turn
-    const n = cv.width, g = cv.getContext('2d'), s = n / 2 / R; g.clearRect(0, 0, n, n);
-    for (let i = 0; i < L.length; i++) {
-      const x = n / 2 + LSTCAM_PIXELS[2 * i + 1] * s, y = n / 2 - LSTCAM_PIXELS[2 * i] * s;
-      g.fillStyle = `rgb(${imageColour(L[i] * shown)})`; g.beginPath(); corner.forEach(([a, b], j) => j ? g.lineTo(x + a * s, y + b * s) : g.moveTo(x + a * s, y + b * s)); g.fill();
-    }
+  function draw(now) {
+    if (!still) requestAnimationFrame(draw);
+    if (now - last < 40 || document.hidden) return; last = now;
+    const s = still ? 99 : (now - t0) / 1000 - 0.35, clock = still ? 0 : now / 450;
+    images.forEach((im, k) => {
+      const g = ctx[k], n = g.canvas.width, tns = s / SWEEP * im.span; g.clearRect(0, 0, n, n);
+      paintCamera(g, n / 2, n / 2, n / 2.43, (i) => levelAt(im, i, tns, clock));
+    });
   }
-  function show() {
-    const e = round[k], im = e.tels.map((t) => levels(t[1])), t0 = performance.now(); cancelAnimationFrame(raf);
-    cams.forEach((f, i) => { f.hidden = !e.tels[i]; if (e.tels[i]) f.lastElementChild.textContent = e.tels[i][0].startsWith('LST') ? 'Large telescope' : 'Medium telescope'; });
-    const step = (now) => { const t = still ? 1 : Math.min(1, (now - t0) / 350); im.forEach((L, i) => paint(cams[i].firstElementChild, L, t)); if (t < 1) raf = requestAnimationFrame(step); };
-    raf = requestAnimationFrame(step);
-    open = true; $('ask').hidden = false; $('told').hidden = true;
-    marks.children[k].className = 'now'; marks.lastElementChild.textContent = `${k + 1} of ${ROUND}`;
+  const flash = () => { t0 = performance.now(); last = -1e9; if (still) draw(t0); };
+  function show(x) {
+    e = x; images = e.tels.map(readQuizImage);
+    cams.forEach((f, k) => { f.lastElementChild.textContent = e.tels[k][0].startsWith('LST') ? 'Large telescope' : 'Medium telescope'; });
+    flash();
   }
+  const facts = () => `${energy(e.E)}, seen by ${e.n} telescopes${e.n > 4 ? '. These are four of the images' : ''}.`;
+  function tell(head, cls) {
+    open = false; $('ask').hidden = true; $('told').hidden = false;
+    $('said').innerHTML = `<b class="${cls}">${head}</b>${LOOK[e.g]} ${facts()}`;
+    $('next').focus({ preventScroll: true });
+  }
+  function ask() { show(deal('all')); open = true; $('ask').hidden = false; $('told').hidden = true; }
   function answer(g) {
-    if (!open) return; open = false;
-    const e = round[k], ok = g === e.g, pc = e.p >= 0.5 ? 1 : 0; mine += ok; theirs += pc === e.g;
-    marks.children[k].className = ok ? 'right' : 'wrong';
-    document.body.classList.add('begun');
-    const sure = Math.min(99, Math.round(100 * (pc ? e.p : 1 - e.p)));
-    $('said').innerHTML = `<b class="${ok ? 'right' : 'wrong'}">${ok ? 'Right' : 'No'}: ${e.g ? 'a gamma ray' : 'a cosmic ray'} of ${energy(e.E)}</b>` +
-      `The computer said ${pc ? 'gamma ray' : 'cosmic ray'}, ${sure}% sure${pc === e.g ? '' : ', and got it wrong'}. ${e.n} telescopes saw this shower${e.n > 4 ? '; these are the four brightest images' : ''}.`;
-    $('ask').hidden = true; $('told').hidden = false; $('next').textContent = k === ROUND - 1 ? 'See the score' : 'Next shower'; $('next').focus({ preventScroll: true });
+    if (!open) return;
+    const ok = g === e.g; tried++; right += ok; document.body.classList.add('begun');
+    $('tally').textContent = `${right} of ${tried} right`;
+    tell(`${ok ? 'Yes' : 'No'}, ${e.g ? 'a gamma ray' : 'a cosmic ray'}`, ok ? 'right' : 'wrong');
   }
-  function next() {
-    if (++k < ROUND) return show();
-    $('play').hidden = true; $('result').hidden = false; $('mine').textContent = mine; $('theirs').textContent = theirs;
-    $('verdict').textContent = mine > theirs ? 'You beat the computer.' : mine === theirs ? 'You and the computer are level.' : mine >= 7 ? 'The computer wins, but you have a good eye.' : mine > 5 ? 'The computer wins this one.' : 'The computer wins. Look for thin, clean streaks next time.';
-  }
-  function start() {
-    if (deck.length < ROUND) deck = shuffle(QUIZ.slice());
-    round = deck.splice(0, ROUND); k = mine = theirs = 0;
-    marks.innerHTML = '<i></i>'.repeat(ROUND) + '<span></span>'; $('play').hidden = false; $('result').hidden = true; show();
-  }
-  $('isG').onclick = () => answer(1); $('isP').onclick = () => answer(0); $('next').onclick = next; $('more').onclick = start;
-  addEventListener('keydown', (ev) => { if (ev.metaKey || ev.ctrlKey || $('play').hidden) return; const c = ev.key.toLowerCase(); if (c === 'g') answer(1); else if (c === 'c') answer(0); });
-  start();
+  const example = (g) => { show(deal(g)); tell(g ? 'A gamma ray' : 'A cosmic ray', ''); };
+  $('isG').onclick = () => answer(1); $('isP').onclick = () => answer(0); $('next').onclick = ask; $('replay').onclick = flash;
+  $('seeG').onclick = () => example(1); $('seeP').onclick = () => example(0);
+  addEventListener('keydown', (ev) => { if (ev.metaKey || ev.ctrlKey) return; const c = ev.key.toLowerCase(); if (c === 'g') answer(1); else if (c === 'c') answer(0); });
+  ask(); if (!still) requestAnimationFrame(draw);
 })();

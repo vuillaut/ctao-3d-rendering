@@ -9,3 +9,8 @@ A. Faure, K. Kosack, G. Maier, T. Vuillaume, 2022), https://doi.org/10.5281/zeno
 (https://creativecommons.org/licenses/by/4.0/). Changes: events selected, pixel values rounded, pixels renumbered.
 
 data/stars.js is made from the Bright Star Catalogue, 5th Revised Ed. (D. Hoffleit, W. H. Warren Jr., 1991).
+
+data/earth.js contains imagery from NASA EOSDIS GIBS (VIIRS true colour, 2 August 2023; Black Marble 2016); Sentinel-2
+cloudless 2017, https://cloudless.eox.at, by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2017), licensed
+under CC BY 4.0, reprojected, shaded and with clouds added; and heights from Terrain Tiles on AWS (Tilezen), produced using
+Copernicus data and information funded by the European Union (EU-DEM layers).
