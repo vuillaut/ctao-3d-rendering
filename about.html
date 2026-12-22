@@ -80,9 +80,9 @@
     </div>
     <p>The gamma ray of the tour has 1.08&nbsp;TeV. The simulation behind it points at 70° altitude, due north. The galaxy
       1ES&nbsp;1011+496 passes 0.7° from there as seen from La Palma, so we used it as the source.</p>
-    <p>The flicker in the cameras is the noise of the night sky. Each dark pixel blinks at random, with brightness values
-      taken from the dark pixels of the same simulated image. The rate of the flicker is ours: the files hold one value per
-      pixel, not a film. The game shows only bright showers, because the faint ones cover a few pixels.</p>
+    <p>In the simulated camera images, shower light and noise play on one clock. The files give each of the 1855 pixels a
+      brightness and a time. A pixel lights up at its time and stays lit, and the picture is complete after 40&nbsp;ns, when
+      the recording stops. The noise is mostly light of the night sky. The game shows only bright showers, because the faint ones cover a few pixels.</p>
 
     <h2 id="models">The 3D models</h2>
     <p>Everything is drawn with <a href="https://threejs.org/">three.js</a> (r128), straight from code. There are

@@ -42,16 +42,18 @@
     const t = array[i], im = readImage(e), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
     t.pixels.material.toneMapped = false; pose(t, 0, 70); t.root.updateMatrixWorld(true);
     halo.scale.setScalar(t.kind === 'LST' ? 46 : 26); halo.position.copy(t.el.localToWorld(v(0, 0, -t.F))); scene.add(halo);
-    return { e, t, im, halo, at: arrivalAt(t.el.localToWorld(v(0, 0, 0)), I, s, d0), lit: null };
+    return { e, t, im, halo, at: arrivalAt(t.el.localToWorld(v(0, 0, 0)), I, s, d0), shown: null, stamped: null };
   });
   const col = new THREE.Color(), pixCol = (L) => { const [r, g2, b] = imageColour(L); return col.setRGB(r / 255, g2 / 255, b / 255).convertSRGBToLinear(); };
   const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
   spark.position.copy(I).addScaledVector(s, d0); scene.add(spark);
-  function paint(x, tns, clock) { // tns: ns after the first light in this camera; -1e3: noise only
-    for (let i = 0; i < x.im.level.length; i++) x.t.pixels.setColorAt(i, pixCol(levelAt(x.im, i, tns, clock)));
+  function paint(x, ns) { // ns of the recording: 0 for an empty camera, RECORD for the complete picture
+    if (x.shown === ns) return;
+    x.shown = ns;
+    for (let i = 0; i < x.im.level.length; i++) x.t.pixels.setColorAt(i, pixCol(levelAt(x.im, i, ns)));
     x.t.pixels.instanceColor.needsUpdate = true;
   }
-  const inside = tels[2]; // LSTN-03: the light crosses its camera in 6 ns
+  const inside = tels[2]; // LSTN-03: the light crosses its camera in 6 ns, 14 ns after the start of the recording
 
   // ---- Chapters and captions ----
   const CH = [
@@ -69,8 +71,9 @@
     [42.1, 46.8, 'These particles outrun light itself, which is slower in air. That makes them shine, in blue.'],
     [47.4, 53.4, 'The particles die out high above the ground. Their blue light lands: a disc 250 m wide and about a metre thick.'],
     [53.9, 60.6, 'It crosses the array in less than a millionth of a second. An eye would miss it.'],
-    [61.6, 67.2, 'This is the camera of a 23 m telescope: 1855 sensors that take a billion pictures per second.'],
-    [67.7, 73.6, 'The whole flash lasts 6 billionths of a second here. The streak is a picture of the cascade, 10 km up.'],
+    [61.6, 65.4, 'This is the camera of a 23 m telescope: 1855 sensors that take a billion pictures per second.'],
+    [65.8, 69.6, 'The flash crosses it in 6 billionths of a second. The streak is a picture of the cascade, 10 km up.'],
+    [70, 73.7, 'After 40 pictures the recording stops. The scattered dots are noise, mostly light of the night sky.'],
     [74.5, 79.4, 'All thirteen telescopes saw the same cascade, each from its own side.'],
     [79.9, 84.6, 'Lay the pictures on top of one another and draw a line along each streak.'],
     [85.1, 89.6, 'The lines cross where the gamma ray came from. This one is right to 0.04°, less than a tenth of the width of the full Moon.'],
@@ -87,7 +90,8 @@
     return (2 * t3 - 3 * t2 + 1) * K[i][1] + (t3 - 2 * t2 + t) * h * m(i) + (3 * t2 - 2 * t3) * K[i + 1][1] + (t3 - t2) * h * m(i + 1);
   }
   const front = (T) => curve(FRONT, T);
-  const CAM_T0 = 63.6, CAM_T1 = 70.6, cameraNs = (T) => mix(-0.6, inside.im.span + 1.2, clamp((T - CAM_T0) / (CAM_T1 - CAM_T0)));
+  // Times at which the recording is played: in the camera, then in all thirteen at once
+  const CAM_T0 = 63.2, CAM_T1 = 72.8, ALL_T0 = 75.2, ALL_T1 = 79, record = (T, a, b) => RECORD * clamp((T - a) / (b - a));
 
   // ---- Camera shots: { p, q, fov }. fov is that of a wide window; narrow ones get more height ----
   const helper = new THREE.PerspectiveCamera();
@@ -130,12 +134,18 @@
   // ---- Flat pictures: the thirteen images, then the sky map ----
   const cv = $('flat'), g = cv.getContext('2d'), SKY = H.source;
   const WIDTH = { LST: 4.8, MST: 8.5 }; // degrees
-  const stamp = (x, c, clock) => { // one camera, as seen on the sky: east to the right, up at the top. clock: with the noise, at that time
-    const all = clock !== undefined, k = c.getContext('2d'), s = 320 / WIDTH[x.e.kind] * 2 / (H.focal[x.e.kind] * RAD); // 640 px across; px per metre
-    k.clearRect(0, 0, 640, 640);
-    paintCamera(k, 320, 320, s, all ? (i) => levelAt(x.im, i, 1e3, clock) : (i) => x.im.kept[i] ? x.im.level[i] : -1, all ? null : (L) => clamp(0.25 + L));
-  };
-  for (const x of tels) { for (const k of ['full', 'clean']) { x[k] = document.createElement('canvas'); x[k].width = x[k].height = 640; } stamp(x, x.full, 0); stamp(x, x.clean); }
+  // One camera, as seen on the sky: east to the right, up at the top. 640 px across.
+  const stamp = (x, c, levelOf, alphaOf) => paintCamera(c.getContext('2d'), 320, 320, 640 / WIDTH[x.e.kind] / (H.focal[x.e.kind] * RAD), levelOf, alphaOf);
+  function replay(x, ns) { // the picture at time ns; pixels only ever switch on, so going forwards only the new ones are drawn
+    const from = x.stamped, im = x.im;
+    if (from === null || ns < from) { x.full.getContext('2d').clearRect(0, 0, 640, 640); stamp(x, x.full, (i) => levelAt(im, i, ns)); }
+    else stamp(x, x.full, (i) => im.level[i] > 0.2 && im.ns[i] < ns && im.ns[i] + 0.5 > from ? levelAt(im, i, ns) : -1);
+    x.stamped = ns;
+  }
+  for (const x of tels) {
+    for (const k of ['full', 'clean']) { x[k] = document.createElement('canvas'); x[k].width = x[k].height = 640; }
+    replay(x, 0); stamp(x, x.clean, (i) => x.im.kept[i] ? x.im.level[i] : -1, (L) => clamp(0.25 + L));
+  }
   const COL = { LST: '#ffd27a', MST: '#8fd3ff' };
   // sky map: reconstructed directions, first the hero event
   const pairs = (b) => { const a = decode16(b), o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] / 5000, a[i + 1] / 5000]); return o; };
@@ -165,7 +175,7 @@
       const wide = W > Hh, cols = wide ? 5 : 3, rows = Math.ceil(13 / cols), cell = Math.min(W * 0.94 / cols, room / rows);
       g.font = `600 ${13 * px}px Archivo, sans-serif`; g.textAlign = 'center';
       tels.forEach((x, i) => {
-        const row = Math.floor(i / cols), n = Math.min(cols, 13 - row * cols), gx = cx + (i % cols - (n - 1) / 2) * cell, gy = cy + (row - (rows - 1) / 2) * cell, inn = ease(74.3 + i * 0.12, 75.1 + i * 0.12, T);
+        const row = Math.floor(i / cols), n = Math.min(cols, 13 - row * cols), gx = cx + (i % cols - (n - 1) / 2) * cell, gy = cy + (row - (rows - 1) / 2) * cell, inn = ease(74.2 + i * 0.05, 74.8 + i * 0.05, T);
         const sz = mix(cell * 0.88, WIDTH[x.e.kind] * deg, m), mx = mix(gx, X(0), m), my = mix(gy - 8 * px, Y(0), m);
         g.globalAlpha = inn * (1 - ease(0, 0.3, m)); if (g.globalAlpha > 0) { g.drawImage(x.full, mx - sz / 2, my - sz / 2, sz, sz); g.fillStyle = COL[x.e.kind]; g.fillText(x.e.name, mx, my + cell * 0.5); }
         g.globalCompositeOperation = 'lighter'; g.globalAlpha = inn * ease(0, 0.25, m) * 0.62 * (1 - 0.45 * z) * (1 - toMap); if (g.globalAlpha > 0) g.drawImage(x.clean, mx - sz / 2, my - sz / 2, sz, sz);
@@ -203,7 +213,8 @@
   const bars = [...chapters.children];
   const sig = (x) => { const p = Math.pow(10, Math.floor(Math.log10(x)) - 1), n = Math.round(x / p) * p; return n >= 1e9 ? `${+(n / 1e9).toPrecision(2)} billion` : n >= 1e6 ? `${+(n / 1e6).toPrecision(2)} million` : Math.round(n).toLocaleString('en'); };
   function slowdown(T) {
-    if (T >= CAM_T0 && T < CAM_T1) return 1e9 / ((inside.im.span + 1.8) / (CAM_T1 - CAM_T0));
+    if (T >= CAM_T0 && T < CAM_T1) return 1e9 * (CAM_T1 - CAM_T0) / RECORD;
+    if (T >= ALL_T0 && T < ALL_T1) return 1e9 * (ALL_T1 - ALL_T0) / RECORD;
     if (T < 26.4 || T > 60.8) return 0;
     const f = (front(T + 0.05) - front(T - 0.05)) / 0.1; return f > 1 ? 2.998e8 / f : 0;
   }
@@ -213,6 +224,7 @@
     const c = started && T < END && CAPTIONS.find(([a, b]) => T >= a && T < b), txt = c ? c[2] : ''; if (txt !== lastCap) { if (txt) capEl.innerHTML = txt; capEl.classList.toggle('on', !!txt); lastCap = txt; }
     const S = slowdown(T); if (Math.abs(T - badgeAt) > 0.35 || !S !== !lastBadge) { const b = S ? `Slowed down ${sig(S)} times` : ''; if (b) badge.textContent = b; badge.classList.toggle('on', !!b); lastBadge = b; badgeAt = T; }
     const F = front(T), h = T > 28 && T < 47 ? `<b>${(altitude(F) / 1000).toFixed(F < 0 || altitude(F) > 2e4 ? 0 : 1)} km</b> above the sea` + (F > 200 ? `<br><b>${alive(F).toLocaleString('en')}</b> electrons and positrons` : '')
+      : T > CAM_T0 && T < 79.4 && !(T > 74 && T < ALL_T0) ? `picture <b>${Math.max(1, Math.ceil(T < 74 ? record(T, CAM_T0, CAM_T1) : record(T, ALL_T0, ALL_T1)))}</b> of ${RECORD}`
       : T > 91 ? `<b>${mapCount(T).toLocaleString('en')}</b> ${mapCount(T) > 1 ? 'showers' : 'shower'}` : '';
     if (hud.innerHTML !== h) hud.innerHTML = h; hud.classList.toggle('on', !!h);
     fade.style.opacity = Math.max(1 - Math.min(Math.abs(T - 26) / 0.55, 1), 1 - Math.min(Math.abs(T - 47) / 0.5, 1), T < 1.2 ? 1 - T / 1.2 : 0);
@@ -249,13 +261,13 @@
     for (const x of tels) {
       const late = F - x.at, lit = T > 47 && late > 0;
       x.halo.material.opacity = lit && T < 62 ? (0.85 * Math.exp(-late / 90) + 0.22) * (1 - ease(60.6, 61.8, T)) : 0;
-      x.now = lit ? 1e3 : -1e3;
-      if ((x !== inside || T < 62) && x.lit !== lit) { paint(x, x.now, time / 0.45); x.lit = lit; }
+      if (T < 60.8) paint(x, lit ? RECORD : 0);
     }
-    // The noise of the night sky never stops: one camera per frame gets fresh noise, and every frame the one we look at
-    const x = tels[turn = (turn + 1) % tels.length];
-    if (T > 60.8) { if (T < 75.2) paint(inside, T > CAM_T1 ? 1e3 : T < 62 ? inside.now : cameraNs(T), time / 0.45); } else if (T < 26 || T > 47) paint(x, x.now, time / 0.45);
-    if (T > 73 && T < 81.5) for (let i = 0; i < 2; i++) { const y = tels[(turn * 2 + i) % tels.length]; stamp(y, y.full, time / 0.6); }
+    if (T >= 60.8 && T < 75.2) paint(inside, record(T, CAM_T0, CAM_T1));
+    if (T > 73) { // redraw the flat pictures that are out of date, a few per frame
+      const ns = Math.round(2 * record(T, ALL_T0, ALL_T1)) / 2; let n = 4;
+      for (let i = 0; i < tels.length && n; i++) { const x = tels[turn = (turn + 1) % tels.length]; if (x.stamped !== ns) { replay(x, ns); n--; } }
+    }
     renderer.toneMappingExposure = mix(1.05, 0.55, ease(47, 49, T) * (1 - ease(59.5, 62, T))); // darker night while the light lands
     sky.dipper.visible = T > 13 && T < 26; sky.dipU.draw.value = ease(13.6, 17, T); sky.dipU.fade.value = 1 - ease(20, 23, T);
     sky.starU.gain.value = mix(1, 6, ease(19, 24, T) * (T < 26 ? 1 : 0));

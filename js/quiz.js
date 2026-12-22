@@ -1,9 +1,9 @@
 // "Gamma ray or cosmic ray?": simulated showers from data/quiz.js, to look at and to sort.
 (() => {
-  const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches, SWEEP = 1.6; // s
+  const $ = (id) => document.getElementById(id), still = matchMedia('(prefers-reduced-motion: reduce)').matches, LAST = 5; // s on screen for one recording
   const cams = [...document.querySelectorAll('#cams figure')], ctx = cams.map((f) => f.firstElementChild.getContext('2d'));
   const decks = { all: [], 1: [], 0: [] };
-  let e = null, images = [], open = false, right = 0, tried = 0, t0 = 0, last = -1e9;
+  let e = null, images = [], open = false, right = 0, tried = 0, t0 = 0, last = -1e9, raf = 0;
   const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const deal = (k) => { if (!decks[k].length) decks[k] = shuffle(QUIZ.filter((x) => k === 'all' || x.g === k)); return decks[k].pop(); };
   const energy = (E) => E < 1 ? `${Math.round(E * 100) * 10} GeV` : `${E.toFixed(1)} TeV`;
@@ -13,15 +13,15 @@
   };
 
   function draw(now) {
-    if (!still) requestAnimationFrame(draw);
-    if (now - last < 40 || document.hidden) return; last = now;
-    const s = still ? 99 : (now - t0) / 1000 - 0.35, clock = still ? 0 : now / 450;
+    const ns = still ? RECORD : ((now - t0) / 1000 - 0.2) / LAST * RECORD;
+    if (ns < RECORD) raf = requestAnimationFrame(draw);          // then the pictures are complete, and stay
+    if (now - last < 30 && ns < RECORD) return; last = now;
     images.forEach((im, k) => {
-      const g = ctx[k], n = g.canvas.width, tns = s / SWEEP * im.span; g.clearRect(0, 0, n, n);
-      paintCamera(g, n / 2, n / 2, n / 2.43, (i) => levelAt(im, i, tns, clock));
+      const g = ctx[k], n = g.canvas.width; g.clearRect(0, 0, n, n);
+      paintCamera(g, n / 2, n / 2, n / 2.43, (i) => levelAt(im, i, ns));
     });
   }
-  const flash = () => { t0 = performance.now(); last = -1e9; if (still) draw(t0); };
+  const flash = () => { t0 = performance.now(); last = -1e9; cancelAnimationFrame(raf); if (still) draw(t0); else raf = requestAnimationFrame(draw); };
   function show(x) {
     e = x; images = e.tels.map(readQuizImage);
     cams.forEach((f, k) => { f.lastElementChild.textContent = e.tels[k][0].startsWith('LST') ? 'Large telescope' : 'Medium telescope'; });
@@ -44,5 +44,5 @@
   $('isG').onclick = () => answer(1); $('isP').onclick = () => answer(0); $('next').onclick = ask; $('replay').onclick = flash;
   $('seeG').onclick = () => example(1); $('seeP').onclick = () => example(0);
   addEventListener('keydown', (ev) => { if (ev.metaKey || ev.ctrlKey) return; const c = ev.key.toLowerCase(); if (c === 'g') answer(1); else if (c === 'c') answer(0); });
-  ask(); if (!still) requestAnimationFrame(draw);
+  ask();
 })();

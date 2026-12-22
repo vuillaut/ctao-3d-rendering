@@ -1,29 +1,21 @@
 // Reads and draws the camera images in data/events.js and data/quiz.js. Needs lstcam.js.
 function bytesOf(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
-// Per pixel: brightness level (0 to 1, log scale), arrival time (ns) and whether the image cleaning kept it. "dark" holds
-// the levels of the pixels without shower light: the noise of the night sky, as simulated for this very image.
-function cameraImage(level, ns, m, span) {
-  const kept = Uint8Array.from(level, (_, i) => m[i >> 3] >> (i & 7) & 1);
-  return { level, ns, kept, span, dark: level.filter((_, i) => !kept[i]) };
+// Per pixel: brightness level (0 to 1, log scale), time at which its light arrived (ns from the start of the recording) and
+// whether the image cleaning kept it as shower light. The other pixels hold noise, mostly light of the night sky. Their
+// levels and times come from the simulation as well.
+const RECORD = 40; // ns; a recording is 40 pictures, one per ns, and then it stops
+const readImage = (tel) => {
+  const m = bytesOf(tel.m), level = Float32Array.from(bytesOf(tel.q), (x) => x / 250);
+  return { level, ns: Float32Array.from(bytesOf(tel.t), (x) => x / 5), kept: Uint8Array.from(level, (_, i) => m[i >> 3] >> (i & 7) & 1), span: tel.t1 - tel.t0, first: tel.t0 };
+};
+function readQuizImage([, levels, mask, times]) {
+  const q = bytesOf(levels), t = bytesOf(times), m = bytesOf(mask), n = 1855, four = (i) => i & 1 ? q[i >> 1] >> 4 : q[i >> 1] & 15; let k = 0;
+  const kept = Uint8Array.from({ length: n }, (_, i) => m[i >> 3] >> (i & 7) & 1);
+  return { level: Float32Array.from({ length: n }, (_, i) => four(i) / 15), kept, ns: Float32Array.from({ length: n }, (_, i) => kept[i] || four(i) >= 4 ? t[k++] / 5 : 0) }; // the rest is too faint to see
 }
-const readImage = (tel) => cameraImage(Float32Array.from(bytesOf(tel.q), (x) => x / 250), Float32Array.from(bytesOf(tel.t), (x) => (x - 20) / 10), bytesOf(tel.m), tel.t1 - tel.t0);
-function readQuizImage([, levels, mask, times, span]) {
-  const q = bytesOf(levels), t = bytesOf(times), m = bytesOf(mask), ns = new Float32Array(1855); let k = 0;
-  for (let i = 0; i < 1855; i++) if (m[i >> 3] >> (i & 7) & 1) ns[i] = (t[k++] - 16) / 8;
-  return cameraImage(Float32Array.from(ns, (_, i) => (i & 1 ? q[i >> 1] >> 4 : q[i >> 1] & 15) / 15), ns, m, Math.max(1.5, span));
-}
-// Noise of pixel i: photons of the night sky arrive at random, each a short blip. "clock" counts blips; every blip takes
-// its size at random from the dark pixels of the same image.
-function noiseAt(dark, i, clock) {
-  const p = clock + (i * 0.618034) % 1, k = Math.floor(p), f = p - k, N = dark.length;
-  const pick = (c) => { let h = Math.imul(i + 1, 374761393) + Math.imul(c, 668265263) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); return dark[((h ^ h >>> 16) >>> 0) % N]; };
-  return Math.max(pick(k) * (f < 0.15 ? f / 0.15 : Math.exp(-1.3 * (f - 0.15))), pick(k - 1) * Math.exp(-1.3 * (f + 0.85)));
-}
-// Level of a pixel at time tns (ns after the first light): the shower light arrives, flashes and stays, over the noise
-function levelAt(im, i, tns, clock) {
-  const noise = noiseAt(im.dark, i, clock), tau = tns - im.ns[i];
-  return !im.kept[i] || tau < 0 ? noise : Math.max(noise, im.level[i] * Math.min(1, tau / 0.15) * (1 + 0.35 * Math.exp(-tau / 0.7)));
-}
+// Level of a pixel at time ns of the recording. Shower light and noise follow the same rule: a pixel lights up when its
+// light arrives and keeps it, so the picture adds up until the recording stops.
+const levelAt = (im, i, ns) => im.level[i] * Math.min(1, Math.max(0, (Math.min(ns, RECORD) - im.ns[i]) / 0.5));
 // Colour of a pixel, as [r, g, b] from 0 to 255: dark for the noise of the night sky, then blue, yellow and white
 const IMAGE_STOPS = [[22, 32, 58], [34, 84, 160], [84, 178, 255], [255, 232, 130], [255, 255, 255]];
 function imageColour(level) {

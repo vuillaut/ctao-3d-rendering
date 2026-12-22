@@ -93,13 +93,13 @@ def hero(g):
                          z=round(float(p['pos_z']), 2), size=round(float(qc.sum())), cog=[round(float(ml), 4), round(float(mb), 4)],
                          axis=[round(float(ax[0]), 5), round(float(ax[1]), 5)], length=round(float(np.sqrt(val[1])), 4), t0=round(float(t0), 2), t1=round(float(t1), 2),
                          q=b64(np.clip(np.round(250 * charge_level(q)), 0, 255).astype(np.uint8)),
-                         t=b64(np.clip(np.round((tm - t0) * 10 + 20), 0, 255).astype(np.uint8)),
+                         t=b64(np.clip(np.round(tm * 5), 0, 255).astype(np.uint8)),
                          m=b64(np.packbits(mask, bitorder='little'))))
     ev = dict(obs=o, event=e, energy=round(float(s['true_energy']), 3), alt=round(float(s['true_alt']), 3), az=round(float(s['true_az']), 3),
               dir=[round(float(lon), 4), round(float(lat), 4)], reco=[round(float(rlon), 4), round(float(rlat), 4)], source=[round(float(slon), 4), round(float(slat), 4)],
               core=[round(-float(s['true_core_y']), 1), round(float(s['true_core_x']), 1)],
               hFirst=round(float(s['true_h_first_int'])), xMax=round(float(s['true_x_max'])), focal={k: round(v, 3) for k, v in g.F.items()}, tels=tels)
-    (OUT / 'events.js').write_text(HEAD + '// q: 250 x log10(1 + p.e.) / 2.5 per pixel; t: 10 x (arrival time - t0) + 20, in ns; m: pixels kept by the image cleaning.\n'
+    (OUT / 'events.js').write_text(HEAD + '// q: 250 x log10(1 + p.e.) / 2.5 per pixel; t: 5 x arrival time in the readout, in ns, for every pixel; m: pixels kept by the image cleaning.\n'
                                    'const HERO_EVENT = ' + json.dumps(ev, separators=(',', ':')) + ';\n')
 
 
@@ -137,24 +137,27 @@ def quiz(g, p, n_each=60):
             s = f.shower[ev]; shower = (int(s['obs_id']), int(s['event_id']) // 100)   # the simulation uses each shower several times
             if n == n_each: break
             if shower in used: continue
-            used.add(shower); n += 1
+            used.add(shower)
             q = T[T[:, 0] == ev]; q = q[np.argsort(-q[:, 3])]
             top = np.vstack([q[q[:, 1] < 5][:2], q[q[:, 1] >= 5]])[:4]   # at most two LSTs if there are enough MSTs
             if len(top) < 4: top = np.vstack([top, [r for r in q if r[1] not in top[:, 1]]])[:4]
-            tels = []
+            tels, late = [], 0
             for r in top:
                 t = int(r[1]); w = f.node(f'/dl1/event/telescope/images/tel_{t:03d}')[int(r[2])]
                 assert (w['obs_id'], w['event_id']) == (s['obs_id'], s['event_id'])
                 q4, tm, mask = (g.order(t, w[k]) for k in ('image', 'peak_time', 'image_mask'))
                 n4 = np.append(np.clip(np.round(15 * charge_level(q4 / 10.0)), 0, 15), 0).astype(np.uint8).reshape(-1, 2)
-                tm = tm[mask] / 100.0; t0, t1 = np.percentile(np.repeat(tm, np.maximum(1, q4[mask] / 10.0).astype(int)), [2, 98])
+                tm = tm / 100.0; shown = mask | (np.minimum(n4.reshape(-1)[:1855], 15) >= 4)   # the shower, and the noise bright enough to see
+                late = max(late, q4[mask & (tm > 38)].sum() / q4[mask].sum())
                 tels.append([NAMES[t], b64(n4[:, 0] | n4[:, 1] << 4), b64(np.packbits(mask, bitorder='little')),
-                             b64(np.clip(np.round((tm - t0) * 8 + 16), 0, 255).astype(np.uint8)), round(float(t1 - t0), 1)])
+                             b64(np.clip(np.round(tm[shown] * 5), 0, 255).astype(np.uint8))])
+            if late > 0.02: continue                           # the site plays 40 ns; the MSTs record for 60
+            n += 1
             items.append(dict(g=label, E=float(f"{s['true_energy']:.3g}"), n=int(f.mult[ev]), id=[int(s['obs_id']), int(s['event_id'])], tels=tels))
     items = [items[i] for i in rng.permutation(len(items))]
     print(f'  game: {len(items)} events')
     (OUT / 'quiz.js').write_text(HEAD + '// g: 1 gamma, 0 proton; E: TeV; n: telescopes used. tels: name; 1855 pixels, 4 bits each: 15 x log10(1 + p.e.) / 2.5;\n'
-                                 '// pixels kept by the image cleaning; their arrival times, 8 x (t - t0) + 16, in ns; how long the light took to arrive (ns).\n'
+                                 '// pixels kept by the image cleaning; arrival times in the readout, 5 x t in ns, of these pixels and of all others at level 4 or more.\n'
                                  'const QUIZ = ' + json.dumps(items, separators=(',', ':')) + ';\n')
 
 
