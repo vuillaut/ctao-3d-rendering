@@ -83,6 +83,8 @@
     <h3>Real</h3>
     <ul>
       <li>The stars: the 5080 brightest in the sky, in their true places and colours, as seen from La Palma.</li>
+      <li>The Milky Way: a NASA map made from the stars that the Gaia satellite measured. It is brighter than your eyes would
+        see it, as in a long-exposure photo.</li>
       <li>The galaxy 1ES 1011+496. The MAGIC telescopes, next to the CTAO site, saw it flare up in 2014. The tour
         aims 0.7° away from it because that is how the simulation was set up.</li>
       <li>The Earth seen from above: sea, clouds, islands, mountains and city lights come from satellites. The clouds are those
@@ -99,7 +101,7 @@
         night sky falls at random on every pixel, at the rate that the simulated dark pixels show.</li>
       <li>The light is far brighter than in life, and the band on the ground is about 20 times wider than the real
         flash. The telescopes are lit so that you can see them.</li>
-      <li>The Milky Way is painted from its known position and shape. The landscape is only roughly La Palma.</li>
+      <li>The landscape around the telescopes is only roughly La Palma.</li>
       <li>On the sky map, we chose the share of gamma rays: about 1 dot in 27. In real data it is smaller, and
         astronomers first throw away most cosmic rays. All the gamma rays were moved onto the galaxy, and each kept its
         own error.</li>
@@ -109,6 +111,7 @@
     <p>CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">Monte Carlo event lists, prod5</a>,
       <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, a selection, reformatted. These data are
       preliminary and do not show the final performance of CTAO. Stars: Bright Star Catalogue, 5th edition.
+      Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio, <a href="https://svs.gsfc.nasa.gov/4851">Deep Star Maps 2020</a>; Gaia DR2: ESA/Gaia/DPAC.
       Sea, clouds and city lights: NASA EOSDIS GIBS. Land: <a href="https://cloudless.eox.at">Sentinel-2 cloudless 2017</a> by
       EOX IT Services GmbH (contains modified Copernicus Sentinel data 2017), CC BY 4.0, reprojected and shaded. Heights:
       Terrain Tiles on AWS, produced using Copernicus data and information funded by the European Union (EU-DEM layers).</p>
@@ -118,6 +121,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
   <script src="data/stars.js"></script>
+  <script src="data/milkyway.js"></script>
   <script src="data/events.js"></script>
   <script src="data/skymap.js"></script>
   <script src="data/earth.js"></script>

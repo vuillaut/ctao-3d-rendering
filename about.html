@@ -59,7 +59,9 @@
         <tr><td>Stars</td><td>Real. The 5080 stars down to magnitude 6 in the Bright Star Catalogue, turned to the right
           time of night for each target. Their size on screen shows their brightness.</td></tr>
         <tr><td>Targets</td><td>Real sources of gamma rays at their true positions. The gamma-ray burst is made up.</td></tr>
-        <tr><td>Milky Way</td><td>Drawn. Position, width and bulge are right; the clouds are random.</td></tr>
+        <tr><td>Milky Way</td><td>Real. A NASA map made from the stars that the Gaia
+          satellite measured (<a href="https://svs.gsfc.nasa.gov/4851">Deep Star Maps 2020</a>), with the Magellanic Clouds. It is brighter and more colourful than
+          your eyes would see it, as in a long-exposure photo.</td></tr>
         <tr><td>Images in the tour, the game and on the home page</td><td>CTAO simulations (prod5): each particle, each
           photon and the electronics, from CORSIKA and sim_telarray.</td></tr>
         <tr><td>Images on the array pages</td><td>Our own simple model, described below. The cameras there show gamma
@@ -88,8 +90,8 @@
 
     <h2 id="models">The 3D models</h2>
     <p>Everything is drawn with <a href="https://threejs.org/">three.js</a> (r128), straight from code. There are
-      no imported meshes and no build step. Open the HTML file and it runs. The only photos are the satellite pictures of the
-      Canary Islands in the tour.</p>
+      no imported meshes and no build step. Open the HTML file and it runs. The only pictures brought in from outside are the
+      satellite views of the Canary Islands in the tour and the map of the Milky Way.</p>
     <ul>
       <li><strong>Telescopes.</strong> Each type has a builder in <code>js/</code>
         (<code>lst.js</code>, <code>mst.js</code>, <code>sst.js</code>, plus <code>magic.js</code>). It assembles the

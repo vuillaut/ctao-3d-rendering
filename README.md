@@ -23,12 +23,12 @@ On both array pages you choose a target or chase a gamma-ray burst, and all tele
 - `js/viewer.js`: the scene shared by the three telescope pages (ground, sky, day/dusk/night light, people for scale, controls, picking).
 - `js/array-scene.js`: the array scene (terrain, telescopes, roads, landmarks), shared by the array pages and the tour. `js/north.js` holds the northern site; the southern one is in `ctao-south.html`.
 - `js/array.js`: the array pages (targets, bursts, showers, event display, picking).
-- `js/sky.js`: the night sky for a latitude and a sidereal time, with the real stars.
+- `js/sky.js`: the night sky for a latitude and a sidereal time, with the real stars and Milky Way.
 - `js/shower.js`: the drawn cascade (a small Monte Carlo), its Cherenkov photons and the light on the ground.
 - `js/tour.js`: the tour. Everything on screen is a function of the time, so any moment can be replayed.
 - `js/earth.js`: the Earth from high up, with its atmosphere, for the descent in the tour.
 - `js/event.js`: reads the camera images in `data/`, rebuilds 40 ns recordings from them (shower light plus night-sky noise) and draws them. `js/quiz.js`: the game.
-- `data/`: camera images and directions from the CTAO simulations, and the star catalogue, as scripts so that the pages work without a server. Made by `tools/make_events.py`, `tools/make_stars.py` and `tools/make_earth.py`.
+- `data/`: camera images and directions from the CTAO simulations, the star catalogue, the Milky Way and the satellite pictures, as scripts so that the pages work without a server. Made by `tools/make_events.py`, `tools/make_stars.py`, `tools/make_milkyway.py` and `tools/make_earth.py`.
 - `css/base.css`: font, colours and top bar, on every page. `css/scene.css`: the 3D pages. `css/site.css`: the home page and `about.html`. `css/tour.css`, `css/quiz.css`: the tour and the game.
 - `js/film.js`: the camera image on the home page.
 - `tools/cutouts.html`: draws the telescopes on a transparent background at one scale. The home page line-up (`img/cutout-*.webp`) comes from it.
@@ -52,6 +52,7 @@ The terrain, roads, vegetation and landmarks are illustrative. The shower model 
 
 - The images and event lists in `data/events.js`, `data/quiz.js` and `data/skymap.js` come from *CTAO Monte Carlo Simulations - Eventlists on DL2 data level - prod5* by the CTA Observatory, the CTA Consortium, M. Linhoff, L. Arrabito, A. Faure, K. Kosack, G. Maier and T. Vuillaume (2022), [doi:10.5281/zenodo.7298569](https://doi.org/10.5281/zenodo.7298569), under CC BY 4.0. Changes: a selection of events, pixel values rounded, pixels renumbered; in the sky map the gamma rays are moved onto one source. The authors note that the data are preliminary and do not show the final performance of CTAO.
 - The stars in `data/stars.js` come from the [Bright Star Catalogue, 5th edition](http://tdc-www.harvard.edu/catalogs/bsc5.html) (Hoffleit & Warren 1991).
+- The Milky Way in `data/milkyway.js` comes from [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), NASA/Goddard Space Flight Center Scientific Visualization Studio; Gaia DR2: ESA/Gaia/DPAC. Changes: cropped to galactic latitudes −50° to +40°, single stars removed.
 - `data/earth.js` holds the sea and clouds of 2 August 2023 (VIIRS on Suomi NPP) and the city lights of 2016 (Black Marble), from [NASA EOSDIS GIBS](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api); the land colours of [Sentinel-2 cloudless 2017](https://cloudless.eox.at) by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2017), CC BY 4.0, reprojected and shaded; and heights from [Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/), produced using Copernicus data and information funded by the European Union (EU-DEM layers).
 
 ## License
