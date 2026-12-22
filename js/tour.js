@@ -44,7 +44,7 @@
     halo.scale.setScalar(t.kind === 'LST' ? 46 : 26); halo.position.copy(t.el.localToWorld(v(0, 0, -t.F))); scene.add(halo);
     return { e, t, im, halo, at: arrivalAt(t.el.localToWorld(v(0, 0, 0)), I, s, d0), shown: null, stamped: null };
   });
-  const col = new THREE.Color(), pixCol = (L) => { const [r, g2, b] = imageColour(L); return col.setRGB(r / 255, g2 / 255, b / 255).convertSRGBToLinear(); };
+  const col = new THREE.Color(), pixCol = (L) => { const [r, g2, b] = recordColour(L); return col.setRGB(r / 255, g2 / 255, b / 255).convertSRGBToLinear(); };
   const spark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, opacity: 0 }));
   spark.position.copy(I).addScaledVector(s, d0); scene.add(spark);
   function paint(x, ns) { // ns of the recording: 0 for an empty camera, RECORD for the complete picture
@@ -73,7 +73,7 @@
     [53.9, 60.6, 'It crosses the array in less than a millionth of a second. An eye would miss it.'],
     [61.6, 65.4, 'This is the camera of a 23 m telescope: 1855 sensors that take a billion pictures per second.'],
     [65.8, 69.6, 'The flash crosses it in 6 billionths of a second. The streak is a picture of the cascade, 10 km up.'],
-    [70, 73.7, 'After 40 pictures the recording stops. The scattered dots are noise, mostly light of the night sky.'],
+    [70, 73.7, 'After 40 pictures the recording stops. The blue grain all over is noise: light of the night sky, adding up.'],
     [74.5, 79.4, 'All thirteen telescopes saw the same cascade, each from its own side.'],
     [79.9, 84.6, 'Lay the pictures on top of one another and draw a line along each streak.'],
     [85.1, 89.6, 'The lines cross where the gamma ray came from. This one is right to 0.04°, less than a tenth of the width of the full Moon.'],
@@ -135,16 +135,15 @@
   const cv = $('flat'), g = cv.getContext('2d'), SKY = H.source;
   const WIDTH = { LST: 4.8, MST: 8.5 }; // degrees
   // One camera, as seen on the sky: east to the right, up at the top. 640 px across.
-  const stamp = (x, c, levelOf, alphaOf) => paintCamera(c.getContext('2d'), 320, 320, 640 / WIDTH[x.e.kind] / (H.focal[x.e.kind] * RAD), levelOf, alphaOf);
-  function replay(x, ns) { // the picture at time ns; pixels only ever switch on, so going forwards only the new ones are drawn
-    const from = x.stamped, im = x.im;
-    if (from === null || ns < from) { x.full.getContext('2d').clearRect(0, 0, 640, 640); stamp(x, x.full, (i) => levelAt(im, i, ns)); }
-    else stamp(x, x.full, (i) => im.level[i] > 0.2 && im.ns[i] < ns && im.ns[i] + 0.5 > from ? levelAt(im, i, ns) : -1);
+  const stamp = (x, c, levelOf, css, alphaOf) => paintCamera(c.getContext('2d'), 320, 320, 640 / WIDTH[x.e.kind] / (H.focal[x.e.kind] * RAD), levelOf, css, alphaOf);
+  function replay(x, ns) { // the picture at time ns; pixels only ever get brighter, so going forwards only those that changed are drawn
+    const back = x.stamped === null || ns < x.stamped; if (back) { x.full.getContext('2d').clearRect(0, 0, 640, 640); x.shades = new Int8Array(1855).fill(-1); }
+    stamp(x, x.full, (i) => { const L = levelAt(x.im, i, ns), b = shadeOf(L); if (b === x.shades[i]) return -1; x.shades[i] = b; return L; });
     x.stamped = ns;
   }
   for (const x of tels) {
     for (const k of ['full', 'clean']) { x[k] = document.createElement('canvas'); x[k].width = x[k].height = 640; }
-    replay(x, 0); stamp(x, x.clean, (i) => x.im.kept[i] ? x.im.level[i] : -1, (L) => clamp(0.25 + L));
+    replay(x, 0); stamp(x, x.clean, (i) => x.im.kept[i] ? x.im.level[i] : -1, CLEAN_CSS, (L) => clamp(0.25 + L));
   }
   const COL = { LST: '#ffd27a', MST: '#8fd3ff' };
   // sky map: reconstructed directions, first the hero event

@@ -27,7 +27,7 @@ On both array pages you choose a target or chase a gamma-ray burst, and all tele
 - `js/shower.js`: the drawn cascade (a small Monte Carlo), its Cherenkov photons and the light on the ground.
 - `js/tour.js`: the tour. Everything on screen is a function of the time, so any moment can be replayed.
 - `js/earth.js`: the Earth from high up, with its atmosphere, for the descent in the tour.
-- `js/event.js`: reads and draws the camera images in `data/`, as recordings of 40 ns. `js/quiz.js`: the game.
+- `js/event.js`: reads the camera images in `data/`, rebuilds 40 ns recordings from them (shower light plus night-sky noise) and draws them. `js/quiz.js`: the game.
 - `data/`: camera images and directions from the CTAO simulations, and the star catalogue, as scripts so that the pages work without a server. Made by `tools/make_events.py`, `tools/make_stars.py` and `tools/make_earth.py`.
 - `css/base.css`: font, colours and top bar, on every page. `css/scene.css`: the 3D pages. `css/site.css`: the home page and `about.html`. `css/tour.css`, `css/quiz.css`: the tour and the game.
 - `js/film.js`: the camera image on the home page.

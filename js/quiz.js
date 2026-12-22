@@ -23,7 +23,7 @@
   }
   const flash = () => { t0 = performance.now(); last = -1e9; cancelAnimationFrame(raf); if (still) draw(t0); else raf = requestAnimationFrame(draw); };
   function show(x) {
-    e = x; images = e.tels.map(readQuizImage);
+    e = x; images = e.tels.map((t, k) => readQuizImage(t, e.id[1] * 4 + k));
     cams.forEach((f, k) => { f.lastElementChild.textContent = e.tels[k][0].startsWith('LST') ? 'Large telescope' : 'Medium telescope'; });
     flash();
   }

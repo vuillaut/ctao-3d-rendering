@@ -8,7 +8,7 @@
   let i0 = 1, t0 = 0, raf = 0, last = -1e9;
   function play() {
     i0 = (i0 + 1) % views.length; const v = views[i0];
-    document.getElementById('filmcap').textContent = `The same gamma ray in telescope ${v.name}. The camera records for ${RECORD} billionths of a second, shown here ${LAST / RECORD * 1000} million times slower. The flash itself takes ${v.span.toFixed(0)}. The scattered dots are noise, mostly light of the night sky.`;
+    document.getElementById('filmcap').textContent = `The same gamma ray in telescope ${v.name}. The camera records for ${RECORD} billionths of a second, shown here ${LAST / RECORD * 1000} million times slower. The flash itself takes ${v.span.toFixed(0)}. The rest of the picture fills up with noise, light of the night sky.`;
     t0 = performance.now(); last = -1e9; cancelAnimationFrame(raf); if (still) draw(t0 + 1e5); else raf = requestAnimationFrame(draw);
   }
   function draw(now) {

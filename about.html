@@ -80,9 +80,11 @@
     </div>
     <p>The gamma ray of the tour has 1.08&nbsp;TeV. The simulation behind it points at 70° altitude, due north. The galaxy
       1ES&nbsp;1011+496 passes 0.7° from there as seen from La Palma, so we used it as the source.</p>
-    <p>In the simulated camera images, shower light and noise play on one clock. The files give each of the 1855 pixels a
-      brightness and a time. A pixel lights up at its time and stays lit, and the picture is complete after 40&nbsp;ns, when
-      the recording stops. The noise is mostly light of the night sky. The game shows only bright showers, because the faint ones cover a few pixels.</p>
+    <p>The simulation files keep one charge and one time per pixel, not the 40 pictures that a camera takes, one per
+      nanosecond. We rebuilt those. Shower light and noise get the same treatment: each photoelectron arrives as a pulse 2.6&nbsp;ns
+      wide, and the pixel adds them all up until the recording stops. The shower light has its simulated charge and time. The noise is
+      light of the night sky, falling at random on every pixel, 0.25 photoelectrons per nanosecond in an LST and 0.22 in an MST. We
+      worked out these rates from the scatter of the dark pixels in the simulation. The game shows only bright showers, because the faint ones cover a few pixels.</p>
 
     <h2 id="models">The 3D models</h2>
     <p>Everything is drawn with <a href="https://threejs.org/">three.js</a> (r128), straight from code. There are
