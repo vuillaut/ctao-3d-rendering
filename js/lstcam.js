@@ -235,8 +235,10 @@ const LSTCAM_PIXELS = [
   -0.5103, -1.0147, -0.6520, -0.9656, -0.6992, -0.9492, -1.1622, -0.1473, -1.1717, -0.0982, -0.7087, 0.9329, -0.6709, 0.9656, 0.4536, 1.0802,
   0.5008, 1.0638, 1.1622, 0.1473, 1.1717, 0.0982, 0.7087, -0.9329, 0.6709, -0.9656, -0.4536, -1.0802, -0.5008, -1.0638,
 ];
+// The camera frame of the simulations has x along altitude and y along azimuth. Seen on the camera, from the dish
+// with the sky upright, a direction (azimuth, altitude) lands at (-azimuth, -altitude): a mirror telescope turns the image over.
+const lstcamPoints = () => Array.from({ length: LSTCAM_PIXELS.length / 2 }, (_, i) => [-LSTCAM_PIXELS[2 * i + 1], -LSTCAM_PIXELS[2 * i]]);
 const LSTCAM_ROT = (() => {
-  const a = Math.atan2(LSTCAM_PIXELS[3] - LSTCAM_PIXELS[1], LSTCAM_PIXELS[2] - LSTCAM_PIXELS[0]);
-  return a - Math.PI / 3 * Math.round(a / (Math.PI / 3)); // neighbour direction folded into ±30°
+  const [a, b] = lstcamPoints(), t = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  return t - Math.PI / 3 * Math.round(t / (Math.PI / 3)); // neighbour direction folded into ±30°
 })();
-const lstcamPoints = () => Array.from({ length: LSTCAM_PIXELS.length / 2 }, (_, i) => [LSTCAM_PIXELS[2 * i], LSTCAM_PIXELS[2 * i + 1]]);

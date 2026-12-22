@@ -2,3 +2,15 @@ CTAO 3D rendering
 Copyright 2026 Thomas Vuillaume
 
 This product includes software developed by Thomas Vuillaume (https://github.com/vuillaut/ctao-3d-rendering).
+
+data/events.js, data/quiz.js and data/skymap.js are adapted from "CTAO Monte Carlo Simulations - Eventlists on DL2 data
+level - prod5" (Cherenkov Telescope Array Observatory, Cherenkov Telescope Array Consortium, M. Linhoff, L. Arrabito,
+A. Faure, K. Kosack, G. Maier, T. Vuillaume, 2022), https://doi.org/10.5281/zenodo.7298569, licensed under CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Changes: events selected, pixel values rounded, pixels renumbered.
+
+data/stars.js is made from the Bright Star Catalogue, 5th Revised Ed. (D. Hoffleit, W. H. Warren Jr., 1991).
+
+data/earth.js contains imagery from NASA EOSDIS GIBS (VIIRS true colour, 2 August 2023; Black Marble 2016); Sentinel-2
+cloudless 2017, https://cloudless.eox.at, by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2017), licensed
+under CC BY 4.0, reprojected, shaded and with clouds added; and heights from Terrain Tiles on AWS (Tilezen), produced using
+Copernicus data and information funded by the European Union (EU-DEM layers).

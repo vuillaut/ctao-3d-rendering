@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gamma ray or cosmic ray? · CTAO in 3D</title>
+  <meta name="description"
+    content="See what gamma rays and cosmic rays look like in the cameras of CTAO, with images from its simulations, and learn to tell them apart.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Gamma ray or cosmic ray?">
+  <meta property="og:description"
+    content="See what they look like in the cameras of CTAO, and learn to tell them apart.">
+  <meta property="og:url" content="https://vuillaut.github.io/ctao-3d-rendering/quiz.html">
+  <meta property="og:image" content="https://vuillaut.github.io/ctao-3d-rendering/img/preview-quiz.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preload" href="fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/quiz.css">
+</head>
+
+<body>
+  <nav class="topbar" aria-label="Site">
+    <a class="brand" href="index.html">CTAO in 3D</a>
+    <ul>
+      <li><a href="tour.html">Tour</a></li>
+      <li><a href="lst.html">LST</a></li>
+      <li><a href="mst.html">MST</a></li>
+      <li><a href="sst.html">SST</a></li>
+      <li><a href="ctao-north.html">North array</a></li>
+      <li><a href="ctao-south.html">South array</a></li>
+      <li><a href="quiz.html" aria-current="page">Game</a></li>
+      <li><a href="about.html">How it works</a></li>
+    </ul>
+  </nav>
+
+  <main>
+    <h1>Gamma ray or cosmic ray?</h1>
+    <p class="lead">Four telescopes photographed the same shower. A <b>gamma ray</b> leaves thin, clean streaks. A
+      <b>cosmic ray</b> is a piece of an atom; it smashes up the air and leaves wide, patchy or broken shapes.</p>
+    <div id="cams">
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+      <figure><canvas width="560" height="560"></canvas><figcaption></figcaption></figure>
+    </div>
+    <div id="act">
+      <div id="ask">
+        <p>Which one is this?</p>
+        <div class="row"><button id="isG" class="main">Gamma ray</button><button id="isP" class="main">Cosmic ray</button></div>
+      </div>
+      <div id="told" hidden>
+        <p id="said" role="status"></p>
+        <div class="row"><button id="next" class="main">Next shower</button></div>
+      </div>
+    </div>
+    <div id="more">
+      <button id="replay">Replay the flash</button><button id="seeG">Show me a gamma ray</button><button id="seeP">Show me a cosmic ray</button>
+      <span id="tally" role="status"></span>
+    </div>
+  </main>
+
+  <footer>
+    <p>Each recording lasts 40 billionths of a second and is shown 125 million times slower. The blue grain that builds up is
+      noise, light of the night sky. In real life cosmic rays outnumber gamma rays by thousands to one,
+      even from a bright source. The 120 showers here were picked at random among the bright ones in the CTAO simulations, half gamma rays
+      and half protons of similar brightness. Data: CTAO and CTA Consortium, <a href="https://doi.org/10.5281/zenodo.7298569">prod5 event lists</a>,
+      <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, a selection, reformatted. Preliminary: they
+      do not show the final performance of CTAO.</p>
+  </footer>
+
+  <script src="data/quiz.js"></script>
+  <script src="js/lstcam.js"></script>
+  <script src="js/event.js"></script>
+  <script src="js/quiz.js"></script>
+</body>
+
+</html>

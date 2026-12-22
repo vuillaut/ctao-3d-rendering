@@ -1,0 +1,36 @@
+/* The sorting game. Needs base.css. */
+body { background: var(--night); color: var(--white); min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
+[hidden] { display: none !important; }
+main { width: 100%; max-width: 1240px; margin: 0 auto; padding: clamp(14px, 3.4vh, 40px) var(--gutter) 28px; flex: 1; display: flex; flex-direction: column; }
+h1 { margin: 0; font-size: clamp(28px, 3.7vw, 50px); font-weight: 720; font-stretch: 112%; letter-spacing: -0.015em; line-height: 1.06; text-wrap: balance; }
+.lead { margin: 12px 0 0; max-width: 104ch; text-wrap: balance; color: #cbd7e8; }
+.lead b { color: var(--white); font-weight: 640; }
+#cams { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 22px); max-width: calc((100svh - 474px) * 4.3); width: 100%; margin: clamp(14px, 3vh, 28px) auto 0; }
+#cams figure { margin: 0; }
+#cams canvas { display: block; width: 100%; aspect-ratio: 1; }
+#cams figcaption { text-align: center; font-size: 14px; color: var(--muted); margin-top: 4px; }
+#act { min-height: 168px; margin-top: 18px; display: grid; justify-items: center; align-content: start; gap: 14px; text-align: center; }
+.row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; align-items: center; }
+button, .btn { font: inherit; font-size: 17px; font-weight: 640; color: var(--white); background: rgba(255, 255, 255, 0.13); border: 0; border-radius: 4px; padding: 12px 24px; cursor: pointer; text-decoration: none; display: inline-block; }
+button:hover, .btn:hover { background: rgba(255, 255, 255, 0.24); }
+.main { background: var(--flash); color: var(--night); }
+.main:hover { background: #a9d6ff; }
+#said { margin: 0; max-width: 64ch; text-wrap: balance; }
+#said b { font-size: 21px; font-weight: 700; display: block; }
+#said .right { color: #7fe3a8; }
+#said .wrong { color: #ff9a8e; }
+#ask p { margin: 0 0 12px; font-size: 19px; font-weight: 640; }
+#told .row { margin-top: 14px; }
+#more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 10px; margin-top: 18px; }
+#more button { font-size: 15px; font-weight: 560; padding: 8px 14px; }
+#tally { flex-basis: 100%; text-align: center; font-size: 15px; color: var(--muted); font-variant-numeric: tabular-nums; min-height: 1.5em; }
+footer { max-width: 1240px; width: 100%; margin: 0 auto; padding: 0 var(--gutter) 24px; font-size: 14px; color: var(--muted); }
+footer p { margin: 0; max-width: 110ch; }
+footer a { color: #cfe2f7; }
+@media (max-width: 700px) {
+  #cams { grid-template-columns: 1fr 1fr; max-width: min(100%, calc((100svh - 440px))); min-width: 250px; gap: 6px 12px; }
+  #cams figcaption { font-size: 13px; margin-top: 0; }
+  .lead { font-size: 15.5px; line-height: 1.45; }
+  .begun .lead { display: none; }
+  #act button { padding: 13px 20px; }
+}

@@ -44,7 +44,7 @@ The 1 TeV row matches de Naurois & Mazin (345 g/cm², about 8 km) [cited].
 - **Pixel brightness:** shown on a log scale, from faint blue at about 5 photoelectrons to saturated yellow at about 300.
 - **Trigger:** at least 50 photoelectrons in the camera, with at least 3 pixels of 5 or more [model, recall]. This reproduces thresholds of about 20 GeV (LST), about 100 GeV (MST) and about 1 TeV (SST) [cited energy ranges: CTA papers; de Naurois & Mazin].
 - **Arrival times:** path length from each emission point plus the refractive delay of the air, (n_obs − 1) · 8.4 km · (1 − e^(−D/8.4 km)) [derived]. The time gradient along the image then changes sign at about 100 m from the axis: near the axis the end nearest the source position arrives last, far out the other end does. MAGIC observes this qualitatively [cited: Aliu et al. 2009].
-- **Display timescale:** about 0.12 s per ns inside an image. Arrival differences between telescopes are compressed to at most about 1 s.
+- **Display timescale:** about 0.12 s per ns inside an image. Each telescope starts when the drawn light front reaches it.
 
 ## Collection radius this model gives (≥ 50 p.e., photon-limited)
 
@@ -73,3 +73,14 @@ Hadronic background showers, night-sky background, the electron angular distribu
 - MST status: https://arxiv.org/abs/2310.02127
 - SST, Tagliaferri 2024: https://indico.ict.inaf.it/event/2661/contributions/19288/attachments/8721/17970/Tagliaferri_SST_20240904.pdf
 - H.E.S.S. II Crab spectrum: https://arxiv.org/abs/1509.02902
+
+## The drawn cascade
+
+The camera images above come from the formulas. The particle tracks on screen come from a separate toy Monte Carlo in `js/shower.js`, which gets the same energy, direction and impact point:
+
+- Electrons, positrons and photons split after 0.6 radiation lengths on average (photons 9/7 of that) and share their energy at random, down to 83 MeV. The 0.6 is tuned so that the maximum comes near X0 ln(E/Ec) at 1 TeV (median about 330 g/cm²); at 10 TeV it is about 35 g/cm² too deep [model].
+- Multiple scattering: 21 MeV/E per square root of a radiation length [recall].
+- Branches are thinned as in CORSIKA (Hillas thinning) when a shower has more particles than can be drawn.
+- Cherenkov photons leave the tracks above threshold, at the angle given by n − 1 = 2.92e-4 · exp(−h/8.4 km).
+- Tracks are drawn three times wider than computed. The disc and the band of light are thicker and brighter than in life.
+- `js/shower.js` also has a proton mode (pions, muons). No page uses it yet.

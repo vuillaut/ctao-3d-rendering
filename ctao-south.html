@@ -29,11 +29,13 @@
   <nav class="topbar" aria-label="Site">
     <a class="brand" href="index.html">CTAO in 3D</a>
     <ul>
+      <li><a href="tour.html">Tour</a></li>
       <li><a href="lst.html">LST</a></li>
       <li><a href="mst.html">MST</a></li>
       <li><a href="sst.html">SST</a></li>
       <li><a href="ctao-north.html">North array</a></li>
       <li><a href="ctao-south.html" aria-current="page">South array</a></li>
+      <li><a href="quiz.html">Game</a></li>
       <li><a href="about.html">How it works</a></li>
     </ul>
   </nav>
@@ -43,44 +45,52 @@
   <details id="controls" class="panel" open>
     <summary><h1>CTAO-South<span class="place">, Atacama</span></h1></summary>
     <div class="body">
-      <div class="sub">14 MSTs + 37 SSTs near Paranal, Chile</div>
-      <label>Fly to <select id="flyto">
-        <option value="">Overview</option>
-      </select></label>
+      <div class="sub">14 medium and 37 small telescopes near Paranal, Chile</div>
+      <h2>Point at</h2>
+      <div id="targets" class="targets"></div>
+      <p id="targetText"></p>
+      <button id="grb" class="alarm">Catch a gamma-ray burst</button>
       <div class="group">
-        <label class="slide">Azimuth: <span id="azv">0</span>°
-      <input id="az" type="range" min="0" max="360" step="1" value="0"></label>
+        <div class="row"><button id="fireLow">Weak shower, 50 GeV</button><button id="fireHigh">Strong shower, 30 TeV</button></div>
+        <label>Fly to <select id="flyto">
+          <option value="">The whole array</option>
+        </select></label>
+      </div>
+      <details class="expert">
+        <summary>More controls</summary>
+        <label class="slide">Azimuth: <span id="azv">180</span>°
+          <input id="az" type="range" min="0" max="360" step="1" value="180"></label>
         <label class="slide">Elevation: <span id="elv">60</span>°
-      <input id="el" type="range" min="0" max="90" step="1" value="60"></label>
-        <div class="row"><button id="park">Park</button><button id="zenith">Zenith</button><button id="grb">GRB alert</button></div>
-      </div>
-      <div class="group">
-        <div class="row"><button id="fireLow">Fire a 50 GeV shower</button><button id="fireHigh">Fire a 30 TeV shower</button></div>
+          <input id="el" type="range" min="0" max="90" step="1" value="60"></label>
+        <div class="row"><button id="park">Park</button><button id="zenith">Zenith</button></div>
         <label>Shower energies <select id="spectrum">
-        <option value="flat">Spread evenly (showcase)</option>
-        <option value="crab">Realistic: Crab-like spectrum, E⁻²·⁵</option>
-      </select></label>
-      </div>
-      <div class="group">
-        <label class="check"><input type="checkbox" id="tShowers" checked> Air showers</label>
-        <label class="check"><input type="checkbox" id="tLabels" checked> Labels</label>
-        <label class="check"><input type="checkbox" id="tLater"> 4 LSTs planned for a later phase</label>
-        <label class="check"><input type="checkbox" id="tLandmarks" checked> VLT and ELT (approximate)</label>
-      </div>
+          <option value="flat">Spread evenly (showcase)</option>
+          <option value="crab">Realistic: Crab-like spectrum, E⁻²·⁵</option>
+        </select></label>
+        <div class="group">
+          <label class="check"><input type="checkbox" id="tShowers" checked> Air showers</label>
+          <label class="check"><input type="checkbox" id="tLabels" checked> Labels</label>
+          <label class="check"><input type="checkbox" id="tLater"> 4 LSTs planned for a later phase</label>
+          <label class="check"><input type="checkbox" id="tLandmarks" checked> VLT and ELT (approximate)</label>
+        </div>
+      </details>
       <div id="status" role="status"></div>
     </div>
   </details>
+  <div id="alert" role="status" hidden></div>
+  <div id="badge"></div>
 
   <details id="events" class="panel" open>
     <summary><h2>What the cameras see</h2></summary>
     <div class="body">
       <canvas id="evcanvas" width="680" height="500"></canvas>
-      <div id="evcap">Showers start once all telescopes are on target. SSTs mostly see the rarer, brighter showers.</div>
+      <div id="evcap">Showers start once all telescopes are on target.</div>
+      <a class="real" href="about.html#real">What is real here?</a>
     </div>
   </details>
   <script>if (innerWidth <= 640) document.querySelectorAll("details.panel").forEach(d => { d.open = false; });</script>
 
-  <div id="info" class="panel">
+  <div id="info" class="panel idle">
     <h2 id="infoTitle">Click a telescope</h2>
     <div class="meta" id="infoMeta"></div>
     <p id="infoText">Drag to orbit, scroll to zoom, right-drag to pan. MST positions follow the simulated array
@@ -97,6 +107,11 @@
   <script src="js/mst.js"></script>
   <script src="js/sst.js"></script>
   <script src="js/magic.js"></script>
+  <script src="data/stars.js"></script>
+  <script src="js/sky.js"></script>
+  <script src="js/shower.js"></script>
+  <script src="js/event.js"></script>
+  <script src="js/array-scene.js"></script>
   <script src="js/array.js"></script>
   <script>
     // Layout: MSTs and LSTs from the prod5 Paranal simulation (Easting = -y, Northing = x, z above 2147 m),
@@ -135,6 +150,7 @@
     const bump = (E, N, [pE, pN, h], sigma) => h * Math.exp(-((E - pE) ** 2 + (N - pN) ** 2) / (2 * sigma * sigma));
 
     const app = initArray({
+      latitude: -24.68,
       refAlt: 2147,
       layout: [
         { name: 'MSTS-01', kind: 'MST', id: 5, E: 0.0, N: -0.02, z: 24.35 },
@@ -213,9 +229,16 @@
         { name: 'VLT, Cerro Paranal', E: PARANAL[0], N: PARANAL[1], build: vltBuild, labelHeight: 80 },
         { name: 'ELT, Cerro Armazones', E: ARMAZONES[0], N: ARMAZONES[1], build: eltBuild, labelHeight: 120 },
       ],
-      overview: { pos: [820, 300, 900], target: [-40, 20, 40] },
       maxDistance: 25000, fog: [6000, 50000], shadowExtent: 950,
-      impactRadius: 900, energy: [0.05, 300], startPointing: [0, 60],
+      impactRadius: 900, energy: [0.05, 300],
+      viewDist: 1000,
+      targets: [
+        { name: 'Galactic Centre', ra: 266.417, dec: -29.008, text: 'The heart of the Milky Way, with a black hole of 4 million Suns. Nobody knows yet what makes its gamma rays.' },
+        { name: 'RX J1713.7−3946', ra: 258.39, dec: -39.76, text: 'The shell of a star that exploded some 1600 years ago. Its shock wave speeds up particles, and they shine in gamma rays.' },
+        { name: 'Vela Pulsar', ra: 128.836, dec: -45.176, text: 'A dead star, heavier than the Sun and the size of a city. It spins 11 times a second and flashes in gamma rays.' },
+        { name: 'Centaurus A', ra: 201.365, dec: -43.019, text: 'The nearest galaxy with an active giant black hole, 12 million light-years away.' },
+        { name: 'Large Magellanic Cloud', ra: 80.89, dec: -69.76, text: 'A small galaxy next to ours, full of young, massive stars and the remains of dead ones.' },
+      ],
       terrainText: 'Illustrative terrain: interpolated through ground heights at all simulated telescope positions on the site (it rises gently eastwards). The surrounding hills and the two landmark mountains are illustrative.',
     });
     const later = app.telescopes.filter(t => t.context);
